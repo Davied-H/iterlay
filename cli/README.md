@@ -16,7 +16,7 @@ npm ci --prefix cli
 npm run build --prefix cli
 cd cli
 npm pack
-npm install -g ./iterlay-0.1.70.tgz
+npm install -g ./iterlay-0.1.71.tgz
 
 # 显式选择独立工作区；无 App 的机器默认使用此模式
 iterlay status --standalone --json

@@ -13,7 +13,7 @@ npm ci --prefix cli
 npm run build --prefix cli
 cd cli
 npm pack
-npm install -g ./iterlay-0.1.70.tgz
+npm install -g ./iterlay-0.1.71.tgz
 iterlay status --standalone --json
 ```
 
@@ -88,7 +88,7 @@ docker run --rm \
   --mount type=bind,src="$PWD/output/cli-standalone",target=/artifacts,readonly \
   --tmpfs /work:exec,size=512m \
   node:22.12.0-bookworm-slim sh -c \
-  'cd /work && npm install --omit=dev /artifacts/iterlay-0.1.70.tgz && ITERLAY_TEST_CLI=/work/node_modules/iterlay/dist/main.js node /artifacts/cli-standalone-smoke.mjs'
+  'cd /work && npm install --omit=dev /artifacts/iterlay-0.1.71.tgz && ITERLAY_TEST_CLI=/work/node_modules/iterlay/dist/main.js node /artifacts/cli-standalone-smoke.mjs'
 ```
 
 验收使用本地模拟图片/视频接口，覆盖并发启动、鉴权、配置加密、画板、模板、图片生成/编辑/切图/导出、幂等请求、视频重启恢复、前台运行和 SIGTERM 清理。它不验证真实模型效果，也不调用个人 Provider。Sharp 由 npm 按目标系统安装，不能将 macOS 的 node_modules 复制到 Linux。

@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { access, copyFile, readFile } from "node:fs/promises";
+import { access, copyFile, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -24,6 +24,8 @@ export async function prepareCliRuntime({ sourceDirectory, outputDirectory, plat
   await access(binaryPackage);
   const installed = JSON.parse(await readFile(binaryPackage, "utf8"));
   if (!installed.os?.includes(platform) || !installed.cpu?.includes(arch)) throw new Error("Packaged Sharp binary does not match the target.");
+  // npm may install the WASM fallback alongside the verified native binding.
+  await rm(path.join(outputDirectory, "node_modules", "@img", "sharp-wasm32"), { recursive: true, force: true });
   console.log(`Standalone CLI runtime ready: ${platform}/${arch}`);
 }
 
