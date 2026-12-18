@@ -352,7 +352,8 @@
 .assistant-chain .assistant-tool { border: 0; border-radius: 0; background: transparent; }
 .assistant-chain .assistant-tool > summary { display: flex; align-items: center; gap: 6px; padding: 2px 0; min-height: 28px; cursor: pointer; list-style: none; color: var(--chat-secondary); }
 .assistant-chain .assistant-tool > summary::-webkit-details-marker { display: none; }
-.assistant-chain .assistant-tool[open] > summary > svg { transform: rotate(180deg); }
+.assistant-chain .assistant-tool[open] > summary > svg:last-child { transform: rotate(180deg); }
+.assistant-chain .assistant-tool > summary > svg:last-child { transition: transform 180ms ease; }
 .assistant-chain .assistant-tool-content { padding: 8px 0; border: 0; }
 .assistant-chain [data-step-status="active"] > div:first-child > svg { animation: spin 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
@@ -369,10 +370,10 @@
   padding: 2px 8px 4px 0;
 }
 .assistant-chain-content > [data-step-status] { font-size: 12px; line-height: 1.6; }
-.assistant-chain-content > [data-step-status] + [data-step-status] { margin-top: 8px; }
+
 /* One compact disclosure owns status; details never compete with the answer. */
 .assistant-chain { margin: 4px 0 10px; padding: 0; }
-.assistant-chain:not(.assistant-chain-status) > :not([hidden]) ~ :not([hidden]) { margin-top: 8px; }
+
 .assistant-chain-trigger {
   width: fit-content;
   max-width: 100%;
@@ -384,12 +385,15 @@
   line-height: 1.6;
 }
 .assistant-chain-trigger > svg { flex: none; width: 14px; height: 14px; }
-.assistant-chain-trigger:has([role="status"]) > svg:first-child { animation: spin 1s linear infinite; }
+
 .assistant-chain-status { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .assistant-chain-content { margin-left: 7px; padding-left: 14px; border-left: 1px solid var(--chat-border); }
 .assistant-chain .assistant-tool > summary { gap: 8px; min-height: 30px; }
 .assistant-chain .assistant-tool > summary > svg { flex: none; }
 .assistant-chain .assistant-tool > summary > svg:last-child { margin-left: auto; }
-@media (prefers-reduced-motion: reduce) {
-  .assistant-chain-trigger:has([role="status"]) > svg:first-child { animation: none; }
-}
+
+.assistant-message-flow { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.assistant-message-flow .assistant-process { margin-block: 0; }
+.assistant-tool-server { max-width: 120px; overflow: hidden; color: var(--chat-secondary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.assistant-tool-elapsed { color: var(--chat-secondary); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 520px) { .assistant-tool-server { max-width: 72px; } }

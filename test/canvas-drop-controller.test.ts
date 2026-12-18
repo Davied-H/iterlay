@@ -27,18 +27,21 @@ function Harness({
   getViewport,
   screenToFlowPosition,
   recordCanvasChange,
-  onDropImages
+  onDropImages,
+  onDropCodeFiles
 }: {
   getViewport: () => { x: number; y: number; zoom: number };
   screenToFlowPosition: (point: { x: number; y: number }) => { x: number; y: number };
   recordCanvasChange: () => void;
   onDropImages: (payload: CanvasDropPayload) => void;
+  onDropCodeFiles?: (files: File[], position: { x: number; y: number }) => void;
 }): React.ReactElement {
   const controller = useCanvasDropController({
     getViewport,
     screenToFlowPosition,
     recordCanvasChange,
-    onDropImages
+    onDropImages,
+    onDropCodeFiles
   });
   latest = controller;
   return createElement("div", { "data-drop-root": "", ...controller.rootHandlers },
@@ -199,6 +202,36 @@ describe("canvas drop controller", () => {
       onDropImages.mock.invocationCallOrder[0]
     );
     expect(latest?.preview).toBeNull();
+  });
+
+  it.each(["page.html", "page.htm", "App.jsx", "App.tsx", "App.vue", "app.js", "app.ts", "style.css"])("拖入%s走Canvas入口，不再交给图片导入器", async name => {
+    const onDropCodeFiles = vi.fn();
+    const { dropRoot, onDropImages, recordCanvasChange } = await renderHarness({ onDropCodeFiles });
+    const file = new File(["source"], name, { type: "application/octet-stream" });
+    const { event } = dispatchDrag(dropRoot, "drop", {
+      types: ["Files", "text/plain"], files: [file],
+      values: { "text/plain": "https://example.com/page.html" }
+    }, { clientX: 500, clientY: 300 });
+    expect(event.defaultPrevented).toBe(true);
+    expect(onDropCodeFiles).toHaveBeenCalledWith([file], { x: 250, y: 150 });
+    expect(onDropImages).not.toHaveBeenCalled();
+    // Canvas读取成功后才由共用创建回调记录撤销。
+    expect(recordCanvasChange).not.toHaveBeenCalled();
+  });
+
+  it("混合前端文件、图片、视频和画板包各走原入口且不重复", async () => {
+    const onDropCodeFiles = vi.fn();
+    const { dropRoot, onDropImages, recordCanvasChange } = await renderHarness({ onDropCodeFiles });
+    const html = new File(["<h1>Hi</h1>"], "page.html");
+    const image = new File(["image"], "ref.png", { type: "image/png" });
+    const video = new File(["video"], "clip.mp4", { type: "video/mp4" });
+    const board = new File(["board"], "board.itb");
+    dispatchDrag(dropRoot, "drop", { types: ["Files"], files: [html, image, video, board] }, { clientX: 500, clientY: 300 });
+    expect(onDropCodeFiles).toHaveBeenCalledOnce();
+    expect(onDropCodeFiles).toHaveBeenCalledWith([html], { x: 250, y: 150 });
+    expect(onDropImages).toHaveBeenCalledOnce();
+    expect(onDropImages).toHaveBeenCalledWith({ files: [image, video, board], imageUrls: [], position: { x: 250, y: 150 } });
+    expect(recordCanvasChange).toHaveBeenCalledOnce();
   });
 
   it("ignores unsupported data without claiming or recording the drop", async () => {

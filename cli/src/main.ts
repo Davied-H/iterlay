@@ -3,7 +3,9 @@ import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import os from "node:os";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { checkIcon } from "./project-library.js";
+import { projectCommand } from "./project.js";
 import { runAdd, runRemove } from "./commands.js";
 import { defaultUserDataPath, standaloneUserDataPath, resolveIterlayApp } from "./paths.js";
 import { connect } from "./runtime.js";
@@ -14,6 +16,27 @@ import type { CodingAgentId } from "../../shared/agent-integration.js";
 
 const HELP = `Iterlay CLI — 图片、视频与画板；支持 App 和独立 Node 运行时
 
+iterlay project detect                 本地检测配色、字体和素材目录
+iterlay project recommend --query <需求>  匹配项目模板和历史素材
+iterlay preview --run <批次>            创建本地候选选择页
+iterlay approve --run <批次> --input <清单.json>  一次应用完整选择
+iterlay project init [--out src/assets]  初始化项目素材配置
+iterlay project template-save --input rule.json   保存项目模板新版本
+iterlay project templates [--name <名称>]          列出项目模板与版本
+iterlay project template-extract --run <批次> --id <素材> --name <名称> [--prompt <规则>]
+iterlay project assets [--query <关键词>] [--category <分类>] [--archived]
+iterlay project label --run <批次> --id <素材> [--category <分类>] [--tags <逗号分隔>]
+iterlay project archive|restore --run <批次> --id <素材>
+iterlay icon check --input <图标.svg>             离线检查 SVG 图标
+iterlay plan --input task.json           离线检查并保存素材计划
+iterlay run --plan <planPath>            执行或继续计划，生成可能计费
+iterlay approve --run <批次> --id <素材> --candidate <序号>  选定交付版本
+iterlay redo --run <批次> --id <素材> [--prompt <附加要求>]  追加一次生成，可能计费
+iterlay pack export --run <批次> --out <新目录>  打包成品和清单
+iterlay pack import --input <目录>  导入当前项目
+iterlay icon set --names search,home,settings [--size 24] [--stroke-width 2] [--color currentColor]
+iterlay inspect --run <runId>            离线查看结果与校验状态
+iterlay export --run <runId> [--out <dir>]  导出已校验的整批素材
 iterlay status                         工作区状态
 iterlay agent context                  当前画板选择及固定源版本
 iterlay agent sessions [--board <id>]   持久创作记录
@@ -66,8 +89,8 @@ ChatGPT OAuth 中转：providers set --kind image --provider <id> --image-contro
 type Flags = Record<string, string[]>;
 function parse(argv: string[]): { words: string[]; flags: Flags } {
   const words: string[] = [], flags: Flags = {};
-  const bools = new Set(["json", "async", "no-launch", "overwrite", "help", "version", "default", "api-key-stdin", "clear-api-key", "standalone", "apply-to-board"]);
-  const values = new Set(["template", "description", "category", "mode", "use-case", "expected-prompt", "agent", "home", "kind", "provider", "model", "prompt", "input", "out", "path", "board", "name", "size", "quality", "style", "background", "output-format", "frames", "frame-duration-ms", "n", "reference", "ratio", "duration", "resolution", "timeout", "request-id", "app-path", "user-data-path", "type", "base-url", "voice", "speech-endpoint", "connection-provider", "saved-model", "api-key-env", "rows", "columns", "margin", "gap", "crops", "node", "api-mode", "generation-endpoint", "reference-endpoint", "job", "delivery-format", "delivery-size", "delivery-quality", "fit", "image-control-mode", "session"]);
+  const bools = new Set(["archived","json", "async", "no-launch", "overwrite", "help", "version", "default", "api-key-stdin", "clear-api-key", "standalone", "apply-to-board"]);
+  const values = new Set(["candidate","names","stroke-width","color","id","query","tags","plan", "run", "template", "description", "category", "mode", "use-case", "expected-prompt", "agent", "home", "kind", "provider", "model", "prompt", "input", "out", "path", "board", "name", "size", "quality", "style", "background", "output-format", "frames", "frame-duration-ms", "n", "reference", "ratio", "duration", "resolution", "timeout", "request-id", "app-path", "user-data-path", "type", "base-url", "voice", "speech-endpoint", "connection-provider", "saved-model", "api-key-env", "rows", "columns", "margin", "gap", "crops", "node", "api-mode", "generation-endpoint", "reference-endpoint", "job", "delivery-format", "delivery-size", "delivery-quality", "fit", "image-control-mode", "session"]);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (!arg.startsWith("--")) { words.push(arg); continue; }
@@ -82,7 +105,7 @@ function parse(argv: string[]): { words: string[]; flags: Flags } {
 }
 function record(value: unknown): Record<string, unknown> { return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}; }
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-async function importFile(call: Awaited<ReturnType<typeof connect>>, file: string, boardId?: string): Promise<string> {
+async function importFile(call: Awaited<ReturnType<typeof connect>>, file: string, boardId?: string, reuseExisting = false): Promise<string> {
   const mime: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm" };
   const mimeType = mime[path.extname(file).toLowerCase()];
   if (!mimeType) throw new Error("不支持的素材文件格式。");
@@ -93,7 +116,11 @@ async function importFile(call: Awaited<ReturnType<typeof connect>>, file: strin
   const bytes = await readFile(file);
   // Recheck after reading in case the file changed since stat().
   assertInlineMediaByteLength(bytes.length, label);
-  const result = await call(mimeType.startsWith("video/") ? "import_video" : "import_image", { dataUrl: `data:${mimeType};base64,${bytes.toString("base64")}`, ...(boardId ? { boardId } : {}) });
+  if (reuseExisting && boardId && mimeType.startsWith("image/")) {
+    const existing = record(await call("resolve_image_reference", { boardId, sha256: createHash("sha256").update(bytes).digest("hex") }));
+    if (typeof existing.path === "string") return existing.path;
+  }
+  const result = await call(mimeType.startsWith("video/") ? "import_video" : "import_image", { dataUrl: `data:${mimeType};base64,${bytes.toString("base64")}`, ...(boardId ? { boardId } : {}), ...(reuseExisting ? { reuseExisting: true } : {}) });
   if (typeof result === "string") return result;
   const r = record(result);
   const managed = r.path ?? r.videoPath ?? r.imagePath;
@@ -137,7 +164,7 @@ async function main(): Promise<void> {
     const agents = flags.agent as CodingAgentId[] | undefined;
     const supported = new Set(["codex", "claude-code", "workbuddy", "cursor", "windsurf", "cline", "roo-cline", "gemini-cli", "opencode"]);
     if (agents?.some((a) => !supported.has(a))) throw new Error("未知的 Coding Agent。");
-    const options = { homeDir: get("home") ?? os.homedir(), userDataPath, agents: agents ?? null, bundledSkillPath: path.resolve(moduleDir, "../skills/using-iterlay") };
+    const options = { homeDir: get("home") ?? os.homedir(), userDataPath, agents: agents ?? null, bundledSkillPath: path.resolve(moduleDir, "../skills/iterlay-cli") };
     output(await (group === "add" ? runAdd(options) : runRemove(options))); return;
   }
   if (group === "tools" && action === "list") { output(listWorkspaceTools()); return; }
@@ -155,9 +182,29 @@ async function main(): Promise<void> {
     const value = { format: get("delivery-format"), size: get("delivery-size"), fit: get("fit"), quality: get("delivery-quality") === undefined ? undefined : Number(get("delivery-quality")) };
     return Object.values(value).some((item) => item !== undefined) ? value : undefined;
   };
-  const runtimeCall = await connect({ userDataPath, appRoot: get("app-path"), standalone,
+  const openRuntime = () => connect({ userDataPath, appRoot: get("app-path"), standalone,
     allowExistingApp: !flags.standalone && group !== "serve",
     noLaunch: Boolean(flags["no-launch"]) || (!standalone && (Boolean(process.env.ITERLAY_USER_DATA_PATH) || Boolean(get("user-data-path")))) || group === "server" });
+  if(group==="icon"&&action!=="set"){
+    if(action!=="check"||words.length!==2||!get("input"))throw Error("使用 icon check --input <文件>");
+    output(checkIcon(await readFile(get("input")!)));
+    return;
+  }
+  if (["project", "plan", "run", "inspect", "export","preview","approve","redo","pack","icon"].includes(group)) {
+    if (["project","pack","icon"].includes(group) ? words.length !== 2 : words.length !== 1) throw Error("项目命令参数无效，请查看 iterlay help");
+    const command=group==="pack"||group==="icon"?group+"-"+action:group==="project"&&action!=="init"?"project-"+action:group;
+    const allowed: Record<string,string[]> = {
+      "project-detect":[],"project-recommend":["query"],preview:["run"],approve:["input","run","id","candidate"],redo:["run","id","prompt"],"pack-export":["run","out"],"pack-import":["input"],"icon-set":["names","size","color","stroke-width"],
+      "project-template-save":["input"],"project-templates":["name"],"project-template-extract":["name","run","id","prompt"],
+      "project-assets":["run","query","category","archived"],"project-label":["run","id","category","tags"],
+      "project-archive":["run","id"],"project-restore":["run","id"],project:["name","out","board","template","provider","model","style"], plan:["input"], run:["plan"], inspect:["run"], export:["run","out"]};
+    if(!allowed[command])throw Error("未知项目操作");
+    for (const key of Object.keys(flags)) if (![...allowed[command],"json","standalone","user-data-path","app-path","timeout","no-launch"].includes(key)) throw Error("该项目命令不支持 --"+key);
+    const data = await projectCommand(command, { get, workspace: JSON.stringify([standalone,path.resolve(userDataPath)]), timeout, connect: openRuntime });
+    output(data, (group === "run" || group==="redo") && "complete" in data && !data.complete ? {code:"RUN_INCOMPLETE",message:"部分素材未完成，请查看 items。"} : undefined);
+    return;
+  }
+  const runtimeCall = await openRuntime();
   let deliverySupported: Promise<boolean> | undefined;
   const requireDelivery = async () => {
     deliverySupported ??= runtimeCall("status").then((status) => record(status).imageDeliveryVersion === 1);
@@ -331,8 +378,8 @@ async function main(): Promise<void> {
       args.model ??= record(previous).model;
     }
     if (!video) { args.delivery = deliveryOptions(); args.outputFormat = get("output-format"); args.frameCount = get("frames") ? Number(get("frames")) : undefined; args.frameDurationMs = get("frame-duration-ms") ? Number(get("frame-duration-ms")) : undefined; }
-    if (flags.reference) args[video ? "referenceImagePaths" : "referencePaths"] = await Promise.all(flags.reference.map((file) => importFile(call, file, boardId)));
-    if (action === "edit") { if (!get("input")) throw new Error("缺少 --input。"); args.sourcePath = await importFile(call, get("input")!, boardId); }
+    if (flags.reference) args[video ? "referenceImagePaths" : "referencePaths"] = await Promise.all(flags.reference.map((file) => importFile(call, file, boardId, true)));
+    if (action === "edit") { if (!get("input")) throw new Error("缺少 --input。"); args.sourcePath = await importFile(call, get("input")!, boardId, true); }
     if (video) { args.aspectRatio = get("ratio"); args.durationSeconds = get("duration") ? Number(get("duration")) : undefined; args.resolution = get("resolution"); }
     args.requestId = get("request-id") ?? randomUUID();
     if (!video) process.stderr.write(`提交请求 ${String(args.requestId)}\n`);

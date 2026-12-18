@@ -9,6 +9,7 @@ import appIconMascot from "@/assets/app-icon-mascot.png";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useUiText } from "@/i18n";
 import { AiModelsSettings, type AiModelsSettingsHandle } from "./settings/AiModelsSettings";
 
@@ -124,8 +125,6 @@ export function ProviderSettingsDialog({
   onPiAgentCustomSkillPathsChange,
   piAgentCustomExtensionPaths,
   onPiAgentCustomExtensionPathsChange,
-  piAgentMaxTurns,
-  onPiAgentMaxTurnsChange,
   piAgentWebSearchMaxResults,
   onPiAgentWebSearchMaxResultsChange,
   boardAssistantAwarenessEnabled,
@@ -610,7 +609,6 @@ export function ProviderSettingsDialog({
                     extensionPaths={piAgentExtensionPaths}
                     customSkillPaths={piAgentCustomSkillPaths}
                     customExtensionPaths={piAgentCustomExtensionPaths}
-                    maxTurns={piAgentMaxTurns}
                     webSearchMaxResults={piAgentWebSearchMaxResults}
                     onEnabledChange={onBoardAssistantAgentModeEnabledChange}
                     onConfigureModel={() => requestSection("provider")}
@@ -620,7 +618,6 @@ export function ProviderSettingsDialog({
                     onExtensionPathsChange={onPiAgentExtensionPathsChange}
                     onCustomSkillPathsChange={onPiAgentCustomSkillPathsChange}
                     onCustomExtensionPathsChange={onPiAgentCustomExtensionPathsChange}
-                    onMaxTurnsChange={onPiAgentMaxTurnsChange}
                     onWebSearchMaxResultsChange={onPiAgentWebSearchMaxResultsChange}
                     onRefresh={() => void Promise.all([getImageWorkbenchApi().getPiAgentResources(), getImageWorkbenchApi().listAssistantSkills()])
                       .then(([resources, skills]) => { setPiAgentResources(resources); setAssistantSkills(skills); setPiAgentResourceError(null); })
@@ -712,16 +709,15 @@ export function ProviderSettingsDialog({
                       title={t("settings.assistantWidth.title")}
                       description={t("settings.assistantWidth.description")}
                       control={
-                        <select
+                        <NativeSelect
                           aria-label={t("settings.assistantWidth.title")}
                           value={assistantWidth}
                           onChange={(event) => setAssistantWidth(event.target.value as AssistantWidth)}
-                          className="h-9 rounded-md border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {(Object.keys(ASSISTANT_WIDTHS) as AssistantWidth[]).map((size) => (
                             <option key={size} value={size}>{t(`settings.assistantWidth.${size}`)} · {ASSISTANT_WIDTHS[size]}px</option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       }
                     />
                     <SettingRow title={t("settings.appIcon.title")} description={t("settings.appIcon.description")}>

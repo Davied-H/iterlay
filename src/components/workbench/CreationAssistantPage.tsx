@@ -1,4 +1,8 @@
 import "../assistant/assistant-chat.css";
+import { ActionMenu, type ActionMenuGroup } from "../ui/action-menu";
+import { appendActivitySegment, appendReasoning, appendToolSegment, type AssistantProcessSegment } from "@shared/assistant-flow";
+import { AssistantMessageFlow } from "../assistant/AssistantMessageFlow";
+import { CommonImageModelSelector } from "./CreationModelSelectors";
 import { useUiText } from "@/i18n";
 import {
   useCallback,
@@ -23,6 +27,12 @@ import {
   LogOut,
   Folder,
   MoreHorizontal,
+  Pin,
+  PinOff,
+  Archive,
+  ArchiveRestore,
+  FolderInput,
+  FolderMinus,
   Search,
   PanelLeftOpen,
   Plus,
@@ -33,7 +43,6 @@ import {
 } from "lucide-react";
 import {
   AssistantMessageFrame,
-  AssistantResponse,
 } from "../assistant/AssistantMessage";
 import {
   AssistantComposerFrame,
@@ -46,15 +55,14 @@ import type {
   CollaborateSceneResult,
   SceneAssistantInteraction,
   ProviderConfig,
+  TextProviderConfig,
   AssetLibraryItem,
 } from "@shared/types";
 import type { SceneDefinition } from "@/lib/scene-library";
-import { getProviderModels } from "@shared/provider-models";
 import { getProviderMaxImageCount } from "@shared/provider-capabilities";
 import { settleAssistantToolCalls, type AssistantToolCall } from "@shared/assistant-display";
 import type { CreationArtifact, CreationEvent, CreationReference, CreationSession, CreationSessionMessage } from "@shared/creation-session";
 import type { ReferenceImagePayload } from "@shared/types";
-import { AssistantProcessDetails } from "../assistant/AssistantMessageDetails";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { CreationArtifactPanel } from "./CreationArtifactPanel";
 import "./creation-workspace.css";
@@ -63,7 +71,6 @@ import { readCreationProjects, writeCreationProjects, type CreationProject } fro
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -78,6 +85,10 @@ import { resolveCreateChatMediaType } from "@/lib/create-chat-media";
 import { sceneAssistantFieldsToPrompt } from "@/lib/prompt-assistant";
 import { cn } from "@/lib/utils";
 import { isSendEnter } from "@/lib/send-on-enter";
+import { CreationAgentSelector } from "./CreationAgentSelector";
+import { AssistantModeSelector } from "./AssistantModeSelector";
+import { stripNormalContext, type AssistantMode } from "@shared/assistant-mode";
+import { CREATION_AGENT_LABELS, type CreationAgentId, type CreationAgentStatus } from "@shared/creation-agent";
 import { AssistantPermissionCard } from "@/components/assistant/AssistantPermissionCard";
 import {
   CreatePlanCard,
@@ -136,8 +147,9 @@ interface CreationAssistantPageProps {
   scenes?: SceneDefinition[];
   activeImageProviderId?: string;
   activeImageModel?: string;
-  activeVideoModelLabel?: string;
   onSelectImageModel?: (providerId: string, model: string) => void;
+  textProviders?: TextProviderConfig[];
+  activeTextProviderId?: string;
   onInterpret: (
     request: CollaborateSceneRequest,
     stream?: CreationAssistantStreamOptions,
@@ -149,7 +161,7 @@ interface CreationAssistantPageProps {
   onExit?: () => void;
 }
 
-type CreateChatMessage =
+type CreateChatMessage = { contextGeneration?: number } & (
   | { id: string; role: "user"; content: string; references?: CreationReference[] }
   | {
       id: string;
@@ -163,6 +175,7 @@ type CreateChatMessage =
       streaming?: boolean;
       toolCalls?: AssistantToolCall[];
       reasoningSummary?: string;
+      processSegments?: AssistantProcessSegment[];
       activitySteps?: string[];
     }
   | { id: string; role: "result"; prompt: string; result: CreationAssistantResult; artifactIds?: string[] }
@@ -172,19 +185,19 @@ type CreateChatMessage =
       content: string;
       retryInstruction?: string;
       retryMessageId?: string;
-    };
+    });
 
 type QuestionInteraction = Extract<SceneAssistantInteraction, { type: "form" }>;
 
 function toCreationMessage(message: CreateChatMessage): CreationSessionMessage {
-  if (message.role === "assistant") return { id: message.id, role: "assistant", content: message.content,
+  if (message.role === "assistant") return { id: message.id, contextGeneration: message.contextGeneration, role: "assistant", content: message.content,
     prompt: message.prompt, confirmed: message.confirmed, mediaType: message.result.mediaType,
     comicDrama: message.comicDrama, toolCalls: message.toolCalls,
-    reasoningSummary: message.reasoningSummary, activitySteps: message.activitySteps,
+    reasoningSummary: message.reasoningSummary, processSegments: message.processSegments, activitySteps: message.activitySteps,
     formInteraction: message.result.interaction?.type === "form" ? message.result.interaction : undefined };
-  if (message.role === "result") return { id: message.id, role: "result", content: "", prompt: message.prompt,
+  if (message.role === "result") return { id: message.id, contextGeneration: message.contextGeneration, role: "result", content: "", prompt: message.prompt,
     artifactIds: message.artifactIds };
-  return { id: message.id, role: message.role, content: message.content,
+  return { id: message.id, contextGeneration: message.contextGeneration, role: message.role, content: message.content,
     ...(message.role === "user" ? { references: message.references } : {}) };
 }
 
@@ -212,8 +225,9 @@ export function CreationAssistantPage({
   scenes = [],
   activeImageProviderId,
   activeImageModel,
-  activeVideoModelLabel,
   onSelectImageModel,
+  textProviders = [],
+  activeTextProviderId,
   onInterpret,
   onCreate,
   onOpenBoard,
@@ -224,6 +238,31 @@ export function CreationAssistantPage({
   const uiText = useUiText();
 
   const reduceMotion = Boolean(useReducedMotion());
+  const [agentRuntime, setAgentRuntime] = useState<CreationAgentId>("pi");
+  const [assistantMode, setAssistantMode] = useState<AssistantMode>("creative");
+  const [contextGeneration, setContextGeneration] = useState(0);
+  const [agentStatuses, setAgentStatuses] = useState<CreationAgentStatus[]>([{ id: "pi", available: true }]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [agentsError, setAgentsError] = useState<string>();
+  const agentDetectionRef = useRef(0);
+  const refreshAgents = useCallback(async () => {
+    if (!hasImageWorkbenchApi() || typeof getImageWorkbenchApi().listCreationAgents !== "function") return;
+    const version = ++agentDetectionRef.current;
+    setAgentsLoading(true); setAgentsError(undefined);
+    try {
+      const statuses = await getImageWorkbenchApi().listCreationAgents();
+      if (agentDetectionRef.current === version) setAgentStatuses(statuses);
+    } catch {
+      if (agentDetectionRef.current === version) setAgentsError(uiText("无法检测 Agent，请重试"));
+    } finally { if (agentDetectionRef.current === version) setAgentsLoading(false); }
+  }, [uiText]);
+  const invalidateAgentDetection = useCallback(() => { agentDetectionRef.current++; }, []);
+  useEffect(() => { void refreshAgents(); return invalidateAgentDetection; }, [refreshAgents, invalidateAgentDetection]);
+  const [agentModel, setAgentModel] = useState<string>();
+  const [selectedTextProviderId, setSelectedTextProviderId] = useState<string>();
+  const selectedTextProvider = textProviders.find(provider => provider.id === selectedTextProviderId)
+    ?? textProviders.find(provider => provider.id === activeTextProviderId)
+    ?? textProviders[0];
   const [value, setValue] = useState("");
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [targetBoardId, setTargetBoardId] = useState<string | null>(null);
@@ -253,10 +292,10 @@ export function CreationAssistantPage({
   const [queuePaused, setQueuePaused] = useState(false);
   const [editingQueueIndex, setEditingQueueIndex] = useState<number | null>(null);
   const [activeRunId, setActiveRunId] = useState<string | undefined>();
+  const artifactToggleRef = useRef<HTMLButtonElement>(null);
   const [showArtifacts, setShowArtifacts] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [projects, setProjects] = useState<CreationProject[]>(readCreationProjects);
-  const [searchQuery, setSearchQuery] = useState("");
   const [boardSearchQuery, setBoardSearchQuery] = useState("");
   const [expandedProjects, setExpandedProjects] = useState<string[]>([]);
   const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
@@ -314,6 +353,34 @@ export function CreationAssistantPage({
   const restoreWithoutScrollAnimationRef = useRef(false);
   const skipNextSmoothScrollRef = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const disclosureScrollGuardRef = useRef<{ element: HTMLElement; anchor: string; timer: number } | null>(null);
+  const releaseDisclosureScrollGuard = useCallback(() => {
+    const guard = disclosureScrollGuardRef.current;
+    if (!guard) return;
+    window.clearTimeout(guard.timer);
+    guard.element.style.overflowAnchor = guard.anchor;
+    disclosureScrollGuardRef.current = null;
+  }, []);
+  useEffect(() => releaseDisclosureScrollGuard, [conversationId, releaseDisclosureScrollGuard]);
+  const pauseScrollForDisclosure = (target: EventTarget): void => {
+    if (!(target instanceof Element) || !target.closest(".assistant-chain-trigger, .assistant-tool > summary")) return;
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    releaseDisclosureScrollGuard();
+    const guard = { element: scroll, anchor: scroll.style.overflowAnchor, timer: 0 };
+    disclosureScrollGuardRef.current = guard;
+    scroll.style.overflowAnchor = "none";
+    followScrollRef.current = false;
+    // 覆盖220ms的展开过渡，并留40ms接收最后一次布局通知。
+    guard.timer = window.setTimeout(() => {
+      if (disclosureScrollGuardRef.current !== guard) return;
+      releaseDisclosureScrollGuard();
+      if (scrollRef.current !== scroll) return;
+      const nearBottom = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
+      followScrollRef.current = nearBottom;
+      setShowScrollButton(!nearBottom);
+    }, 260);
+  };
   const sidebarScrollRef = useRef<HTMLDivElement>(null);
   const [activeSessionIndicator, setActiveSessionIndicator] = useState<{ top: number; height: number } | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -324,10 +391,9 @@ export function CreationAssistantPage({
   );
   const busy = interpreting || Boolean(generatingMessageId);
   const hasImageReferences = references.some((reference) => reference.kind !== "template");
-  const matchingSessions = sessions.filter((session) => !session.archived
-    && session.title.toLocaleLowerCase().includes(searchQuery.trim().toLocaleLowerCase()));
-  const pinnedSessions = matchingSessions.filter((session) => session.pinned);
-  const ungroupedSessions = matchingSessions.filter((session) => !session.projectId && !session.pinned);
+  const visibleSessions = sessions.filter((session) => !session.archived);
+  const pinnedSessions = visibleSessions.filter((session) => session.pinned);
+  const ungroupedSessions = visibleSessions.filter((session) => !session.projectId && !session.pinned);
   function saveProjects(next: CreationProject[]): void {
     writeCreationProjects(next);
     setProjects(next);
@@ -366,15 +432,23 @@ export function CreationAssistantPage({
         onBlur={() => { if (sessionNameInput.trim()) void updateSession(session, { title: sessionNameInput.trim(), titleSource: "manual" }); setEditingSessionId(null); }} />
         : <button type="button" className="creation-assistant-sidebar-item" aria-current={session.id === conversationId ? "page" : undefined}
           onClick={() => void restoreSavedSession(session)}><span title={session.title}>{session.title}</span></button>}
-      <DropdownMenu modal={false}><DropdownMenuTrigger asChild><button type="button" className="creation-assistant-row-action" aria-label={uiText("会话操作：{{ui:0}}", [session.title])}><MoreHorizontal size={15} /></button></DropdownMenuTrigger>
-        <DropdownMenuContent side="right" align="start">
-          <DropdownMenuItem onSelect={() => { setEditingSessionId(session.id); setSessionNameInput(session.title); }}>{uiText("重命名")}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void updateSession(session, { pinned: !session.pinned })}>{uiText(session.pinned ? "取消置顶" : "置顶")}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void updateSession(session, { archived: !session.archived })}>{uiText(session.archived ? "取消归档" : "归档")}</DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => void updateSession(session, { projectId: undefined })}>{uiText("移出项目")}</DropdownMenuItem>
-          {projects.map((project) => <DropdownMenuItem key={project.id} onSelect={() => void updateSession(session, { projectId: project.id })}>{project.name}</DropdownMenuItem>)}
-        </DropdownMenuContent></DropdownMenu>
+      <ActionMenu label={uiText("会话操作：{{ui:0}}", [session.title])}
+        trigger={<button type="button" className="creation-assistant-row-action" aria-label={uiText("会话操作：{{ui:0}}", [session.title])}><MoreHorizontal size={15} /></button>}
+        groups={[
+          [
+            { id: "pin", label: uiText(session.pinned ? "取消置顶" : "置顶"), icon: session.pinned ? PinOff : Pin, shortcut: "P", onSelect: () => void updateSession(session, { pinned: !session.pinned }) },
+            { id: "rename", label: uiText("重命名"), icon: Pencil, shortcut: "E", restoreFocus: false,
+              onSelect: () => { setEditingSessionId(session.id); setSessionNameInput(session.title); } }
+          ],
+          [{ id: "archive", label: uiText(session.archived ? "取消归档" : "归档"), icon: session.archived ? ArchiveRestore : Archive, shortcut: "A", onSelect: () => void updateSession(session, { archived: !session.archived }) }],
+          [
+            ...(session.projectId ? [{ id: "remove-project", label: uiText("移出项目"), icon: FolderMinus, onSelect: () => void updateSession(session, { projectId: undefined }) }] : []),
+            ...(projects.length ? [{ id: "move-project", label: uiText("移至项目"), icon: FolderInput, groups: [projects.map(project => ({
+              id: project.id, label: project.name, icon: Folder, selected: project.id === session.projectId,
+              onSelect: () => void updateSession(session, { projectId: project.id })
+            }))] }] : [])
+          ]
+        ] satisfies ActionMenuGroup[]} />
     </div>;
   }
   function flushCreationSnapshot(): Promise<unknown> {
@@ -384,7 +458,7 @@ export function CreationAssistantPage({
     return typeof api.saveCreationSession === "function" ? api.saveCreationSession(snapshot).catch(() => undefined) : Promise.resolve();
   }
   latestSnapshotRef.current = sessionReady && (messages.length || references.length || queued.length || sessionEvents.length)
-    ? { id: conversationId, title: sessionTitle, titleSource, projectId, pinned: sessionPinned, archived: sessionArchived, createdAt: sessionCreatedAt,
+    ? { id: conversationId, agentRuntime, agentModel, textProviderId: selectedTextProviderId, assistantMode, contextGeneration, title: sessionTitle, titleSource, projectId, pinned: sessionPinned, archived: sessionArchived, createdAt: sessionCreatedAt,
       updatedAt: new Date().toISOString(), boardId: targetBoardId ?? undefined,
       draft: value, queued, references, messages: messages.map(toCreationMessage), events: sessionEvents,
       artifacts, activeRunId }
@@ -540,9 +614,9 @@ export function CreationAssistantPage({
       }).catch(() => undefined);
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [sessionReady, conversationId, sessionTitle, titleSource, projectId, sessionPinned, sessionArchived, sessionCreatedAt, messages, references, queued, sessionEvents, artifacts, activeRunId, targetBoardId, value]);
+  }, [sessionReady, conversationId, agentRuntime, agentModel, selectedTextProviderId, assistantMode, contextGeneration, sessionTitle, titleSource, projectId, sessionPinned, sessionArchived, sessionCreatedAt, messages, references, queued, sessionEvents, artifacts, activeRunId, targetBoardId, value]);
   useEffect(() => {
-    if (!sessionReady || busy || titleSource || titleRequestsRef.current.has(conversationId) || !hasImageWorkbenchApi()) return;
+    if (assistantMode === "normal" || agentRuntime !== "pi" || !sessionReady || busy || titleSource || titleRequestsRef.current.has(conversationId) || !hasImageWorkbenchApi()) return;
     let rounds = 0;
     let awaitingReply = false;
     const conversation: Array<{ role: string; content: string }> = [];
@@ -565,20 +639,15 @@ export function CreationAssistantPage({
       setSessionTitle(title);
       setTitleSource("auto");
     }).catch(() => { titleRequestsRef.current.delete(id); });
-  }, [sessionReady, busy, titleSource, conversationId, messages, sessionTitle]);
-  const composerMediaType = resolveCreateChatMediaType(
-    messages
-      .filter((message) => message.role === "user")
-      .map((message) => ({ role: "user" as const, content: message.content })),
-    value,
-  );
+  }, [assistantMode, agentRuntime, sessionReady, busy, titleSource, conversationId, messages, sessionTitle]);
+
 
   useEffect(() => {
     const thread = threadRef.current;
     if (!thread || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => {
       const scroll = scrollRef.current;
-      if (scroll && followScrollRef.current)
+      if (scroll && followScrollRef.current && !disclosureScrollGuardRef.current)
         scroll.scrollTop = scroll.scrollHeight;
     });
     observer.observe(thread);
@@ -620,7 +689,7 @@ export function CreationAssistantPage({
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(updateIndicator);
     observer?.observe(container);
     return () => { container.removeEventListener("scroll", updateIndicator); observer?.disconnect(); };
-  }, [conversationId, sessions, projects, searchQuery, expandedProjects]);
+  }, [conversationId, sessions, projects, expandedProjects]);
 
   useEffect(() => {
     if (!copiedMessageId) return;
@@ -633,7 +702,9 @@ export function CreationAssistantPage({
       suggestionMode: "contextual" | "divergent",
       previousSuggestions: string[] = [],
     ): Promise<void> => {
-      if (!canUseAgent) {
+      if (assistantMode === "normal" || agentRuntime !== "pi" || !canUseAgent) {
+        starterPromptsRequestRef.current++;
+        setStarterPromptsLoading(false);
         setStarterPrompts([...FALLBACK_STARTER_PROMPTS]);
         return;
       }
@@ -642,6 +713,7 @@ export function CreationAssistantPage({
       setStarterPromptsLoading(true);
       try {
         const result = await getImageWorkbenchApi().suggestAssistantIntents({
+          textProviderId: selectedTextProvider?.id,
           assistantSurface: "canvas-prompt",
           conversation: [],
           currentFields: [],
@@ -667,7 +739,7 @@ export function CreationAssistantPage({
           setStarterPromptsLoading(false);
       }
     },
-    [canUseAgent],
+    [assistantMode, agentRuntime, canUseAgent, selectedTextProvider?.id],
   );
 
   useEffect(() => {
@@ -675,15 +747,15 @@ export function CreationAssistantPage({
   }, [selectedBoard, targetBoardId]);
 
   useEffect(() => {
-    void loadStarterPrompts("contextual");
-  }, [conversationId, loadStarterPrompts]);
+    if (sessionReady) void loadStarterPrompts("contextual");
+  }, [sessionReady, conversationId, loadStarterPrompts]);
 
   useEffect(() => {
     const element = scrollRef.current;
     if (
       !element ||
       restoreWithoutScrollAnimationRef.current ||
-      !followScrollRef.current
+      !followScrollRef.current || disclosureScrollGuardRef.current
     )
       return;
     if (skipNextSmoothScrollRef.current) {
@@ -719,6 +791,7 @@ export function CreationAssistantPage({
     queuedRunRef.current = false;
     streamAbortRef.current?.abort();
     requestVersionRef.current += 1;
+    releaseDisclosureScrollGuard();
     followScrollRef.current = true;
     setShowScrollButton(false);
     setMessages([]);
@@ -737,6 +810,9 @@ export function CreationAssistantPage({
     setEditingMessageId(null);
     setTargetBoardId(null);
     setConversationId(crypto.randomUUID());
+    setAgentModel(undefined);
+    setSelectedTextProviderId(undefined);
+    setContextGeneration(0);
     setSessionTitle("新对话");
     setTitleSource(undefined);
     setProjectId(nextProjectId);
@@ -791,6 +867,11 @@ export function CreationAssistantPage({
       }))),
     ] as const)));
     setConversationId(session.id);
+    setAgentRuntime(session.agentRuntime ?? "pi");
+    setAgentModel(session.agentModel);
+    setSelectedTextProviderId(session.textProviderId);
+    setAssistantMode(session.assistantMode ?? "creative");
+    setContextGeneration(session.contextGeneration ?? 0);
     setMobileSidebarOpen(false);
     setSessionTitle(session.title); setTitleSource(session.titleSource);
     setProjectId(session.projectId);
@@ -829,18 +910,18 @@ export function CreationAssistantPage({
       const prompt = message.prompt ?? "";
       return { id: message.id, role: "assistant", content: message.content, prompt,
         confirmed: message.confirmed || completedPrompts.has(prompt), comicDrama: message.comicDrama, toolCalls: message.toolCalls,
-        reasoningSummary: message.reasoningSummary, activitySteps: message.activitySteps,
+        reasoningSummary: message.reasoningSummary, processSegments: message.processSegments, activitySteps: message.activitySteps,
         result: { message: message.content, intent: prompt ? "direct" : "chat", mediaType: message.mediaType,
           interaction: message.formInteraction,
           fields: prompt ? [{ label: "提示词", value: prompt }] : [] } };
-    }));
+    }).map((message, index) => ({ ...message, contextGeneration: session.messages[index].contextGeneration ?? 0 })));
     setValue(session.draft ?? "");
     setInterpreting(false);
     setGeneratingMessageId(null);
-    const lastAssistant = [...session.messages].reverse().find((message) => message.role === "assistant");
+    const lastAssistant = [...session.messages].reverse().find((message) => message.role === "assistant" && (message.contextGeneration ?? 0) === (session.contextGeneration ?? 0));
     const lastAssistantIndex = lastAssistant ? session.messages.findLastIndex((message) => message.id === lastAssistant.id) : -1;
     const lastUserIndex = session.messages.findLastIndex((message) => message.role === "user");
-    setActiveDecisionId(lastAssistant?.role === "assistant" &&
+    setActiveDecisionId(session.assistantMode !== "normal" && lastAssistant?.role === "assistant" &&
       lastAssistantIndex > lastUserIndex &&
       (lastAssistant.formInteraction || lastAssistant.prompt && !lastAssistant.confirmed && !completedPrompts.has(lastAssistant.prompt))
       ? lastAssistant.id : null);
@@ -852,7 +933,9 @@ export function CreationAssistantPage({
     history: CreateChatMessage[],
   ): AssistantConversationMessage[] {
     return history
+      .filter(message => (message.contextGeneration ?? 0) === contextGeneration)
       .flatMap((message): AssistantConversationMessage[] => {
+        if (assistantMode === "normal") return message.role === "user" || message.role === "assistant" ? [{ role: message.role, content: message.content }] : [];
         if (message.role === "user")
           return [{ role: "user", content: [message.content, ...(message.references ?? []).map((reference) =>
             `素材：${reference.name}${reference.imagePath ? `\n托管路径：${reference.imagePath}` : ""}`)].join("\n") }];
@@ -877,19 +960,31 @@ export function CreationAssistantPage({
       .slice(-16);
   }
 
+  function changeAssistantMode(mode: AssistantMode): void {
+    if (mode === assistantMode || busy || queued.length) return;
+    setAssistantMode(mode);
+    setContextGeneration(current => current + 1);
+    setReferences(current => current.filter(reference => reference.kind === "upload"));
+    setActiveDecisionId(null);
+    setEditingMessageId(null);
+    setClarificationRounds(0);
+    setCanSteer(false);
+    steerRef.current = null;
+  }
+
   async function interpret(
     instructionValue: string,
     displayContent = instructionValue,
   ): Promise<void> {
-    const instruction = instructionValue.trim() || (hasImageReferences ? "请根据参考图进行创作" : "");
-    if (!instruction || busy) return;
-    if (!canUseAgent) {
+    const instruction = instructionValue.trim() || (hasImageReferences && assistantMode === "creative" ? "请根据参考图进行创作" : "");
+    if ((!instruction && !hasImageReferences) || busy) return;
+    if (agentRuntime === "pi" ? !canUseAgent : !agentStatuses.some(status => status.id === agentRuntime && status.available)) {
       setMessages((current) => [
         ...current,
         {
           id: crypto.randomUUID(),
           role: "error",
-          content: "Pi Agent 尚未配置，请先设置文本模型。",
+          content: agentRuntime === "pi" ? "Pi Agent 尚未配置，请先设置文本模型。" : uiText("所选 Agent 不可用，请安装并登录后重新检测"),
         },
       ]);
       return;
@@ -897,6 +992,7 @@ export function CreationAssistantPage({
 
     const requestVersion = requestVersionRef.current + 1;
     requestVersionRef.current = requestVersion;
+    releaseDisclosureScrollGuard();
     followScrollRef.current = true;
     const editIndex = messages.findIndex(
       (message) => message.id === editingMessageId && message.role === "user",
@@ -924,9 +1020,10 @@ export function CreationAssistantPage({
     setActivity("正在梳理需求…");
     setMessages([
       ...priorMessages,
-      { id: crypto.randomUUID(), role: "user", content: displayContent, references: [...references] },
+      { id: crypto.randomUUID(), contextGeneration, role: "user", content: displayContent, references: [...references] },
       {
         id: assistantId,
+        contextGeneration,
         role: "assistant",
         content: "",
         result: { message: "", fields: [] },
@@ -942,10 +1039,15 @@ export function CreationAssistantPage({
 
     try {
       const contextReferences = references.length ? references
-        : [...priorMessages].reverse().find((message): message is Extract<CreateChatMessage, { role: "user" }> => message.role === "user" && Boolean(message.references?.length))?.references ?? [];
+        : assistantMode === "normal" ? [] : [...priorMessages].reverse().find((message): message is Extract<CreateChatMessage, { role: "user" }> => (message.contextGeneration ?? 0) === contextGeneration && message.role === "user" && Boolean(message.references?.length))?.references ?? [];
       const preparedReferences = await referencePayloads(contextReferences);
       const result = await onInterpret(
-        {
+        stripNormalContext({
+          assistantMode,
+          contextGeneration,
+          agentRuntime,
+          agentModel: agentRuntime === "pi" ? undefined : agentModel,
+          textProviderId: agentRuntime === "pi" ? selectedTextProvider?.id : undefined,
           instruction,
           referenceImages: preparedReferences.map(({ id, name, mimeType, dataBase64 }) => ({ name, mimeType, dataBase64,
             imagePath: contextReferences.find((reference) => reference.id === id)?.imagePath,
@@ -957,6 +1059,7 @@ export function CreationAssistantPage({
                 ? `${selectedBoard.name} (${selectedBoard.id})`
                 : "新建画板",
             },
+            ...(projectId ? [{ label: "当前项目", value: `${projects.find(project => project.id === projectId)?.name ?? "项目"} (${projectId})` }] : []),
             ...(activeImageProviderId ? [{ label: "图片 Provider ID", value: activeImageProviderId }] : []),
             ...(activeImageModel ? [{ label: "图片模型", value: activeImageModel }] : []),
             ...preparedReferences.map((reference) => ({
@@ -988,7 +1091,7 @@ export function CreationAssistantPage({
           "video"
             ? { assistantScenario: "video" as const }
             : {}),
-        },
+        }),
         {
           signal: abort.signal,
           onDelta: (delta) => {
@@ -1004,19 +1107,33 @@ export function CreationAssistantPage({
           onReasoningSummary: (delta) => {
             if (requestVersionRef.current !== requestVersion) return;
             setMessages((current) => current.map((message) => message.id === assistantId && message.role === "assistant"
-              ? { ...message, reasoningSummary: (message.reasoningSummary ?? "") + delta } : message));
+              ? { ...message, reasoningSummary: (message.reasoningSummary ?? "") + delta, processSegments: appendReasoning(message.processSegments, delta, message.content.length) } : message));
           },
           onActivity: (label) => {
             if (requestVersionRef.current === requestVersion) {
               setActivity(label);
               setMessages((current) => current.map((message) => message.id === assistantId && message.role === "assistant"
-                ? { ...message, activitySteps: message.activitySteps?.at(-1) === label ? message.activitySteps : [...(message.activitySteps ?? []), label].slice(-100) } : message));
+                ? { ...message, processSegments: appendActivitySegment(message.processSegments, label, message.content.length), activitySteps: message.activitySteps?.at(-1) === label ? message.activitySteps : [...(message.activitySteps ?? []), label].slice(-100) } : message));
               setSessionEvents((current) => current.map((event) => event.id === runEventId && event.kind === "run" ? { ...event, label } : event));
             }
           },
           onTool: (tool) => {
             if (requestVersionRef.current !== requestVersion) return;
             toolCalls = mergeCreationTool(toolCalls, tool);
+            if (tool.boardArtifact && tool.status === "completed") {
+              const identity = tool.boardArtifact;
+              void getImageWorkbenchApi().getBoard(identity.boardId).then(board => {
+                if (!board || requestVersionRef.current !== requestVersion) return;
+                if (identity.nodeId && !board.nodes.some(node => node.id === identity.nodeId && node.type === "canvas")) return;
+                const artifact: CreationArtifact = { id: `${identity.kind}:${identity.boardId}:${identity.nodeId ?? "board"}`,
+                  kind: identity.kind, mediaType: "project", boardId: board.id, boardName: board.name,
+                  nodeId: identity.nodeId, prompt: instruction, status: "ready", createdAt: new Date().toISOString() };
+                setTargetBoardId(board.id);
+                setArtifacts(current => [...current.filter(item => item.id !== artifact.id), artifact]);
+                setSessionEvents(current => [...current, { id: crypto.randomUUID(), kind: "artifact", runId, artifactId: artifact.id, at: new Date().toISOString() }]);
+                setShowArtifacts(true);
+              }).catch(() => undefined);
+            }
             const task = agentMediaTaskFromTool(tool);
             if (task) void (async () => {
               const api = getImageWorkbenchApi();
@@ -1039,7 +1156,7 @@ export function CreationAssistantPage({
               setShowArtifacts(true);
             })().catch(() => undefined);
             setMessages((current) => current.map((message) => message.id === assistantId && message.role === "assistant"
-              ? { ...message, toolCalls: mergeCreationTool(message.toolCalls, tool) } : message));
+              ? { ...message, toolCalls: mergeCreationTool(message.toolCalls, tool), processSegments: appendToolSegment(message.processSegments, tool.id, message.content.length) } : message));
             setSessionEvents((current) => {
               const match = current.find((event) => event.kind === "tool" && event.call.id === tool.id);
               return match ? current.map((event) => event === match && event.kind === "tool"
@@ -1108,6 +1225,7 @@ export function CreationAssistantPage({
         { role: "assistant" }
       > = {
         id: assistantId,
+        contextGeneration,
         role: "assistant",
         content: result.message,
         confirmed: mediaAttemptedByAgent,
@@ -1128,7 +1246,7 @@ export function CreationAssistantPage({
       setMessages((current) =>
         current.map((message) =>
           message.id === assistantId && message.role === "assistant"
-            ? { ...assistantMessage, reasoningSummary: message.reasoningSummary, activitySteps: message.activitySteps } : message,
+            ? { ...assistantMessage, reasoningSummary: message.reasoningSummary, processSegments: message.processSegments, activitySteps: message.activitySteps } : message,
         ),
       );
       if (result.interaction?.type === "form") {
@@ -1165,7 +1283,7 @@ export function CreationAssistantPage({
           content:
             error instanceof Error
               ? error.message
-              : "Pi Agent 暂时不可用，请稍后重试。",
+              : uiText("Agent 暂时不可用，请稍后重试。"),
           retryInstruction: instruction,
         },
       ]);
@@ -1193,7 +1311,7 @@ export function CreationAssistantPage({
     if (interpreting && canSteer && !mediaToolStarted && !agentInteraction && steerRef.current) {
       try {
         if (await steerRef.current(next)) {
-          setMessages((current) => [...current, { id: crypto.randomUUID(), role: "user", content: next }]);
+          setMessages((current) => [...current, { id: crypto.randomUUID(), contextGeneration, role: "user", content: next }]);
           setValue("");
           setSessionEvents((current) => [...current, { id: crypto.randomUUID(), kind: "interaction",
             runId: activeRunId ?? conversationId, status: "resolved", label: "已补充当前执行", at: new Date().toISOString() }]);
@@ -1216,7 +1334,7 @@ export function CreationAssistantPage({
     authorizedByAgent = false,
   ): Promise<void> {
     if (
-      !message.prompt ||
+      assistantMode === "normal" || (message.contextGeneration ?? 0) !== contextGeneration || !message.prompt ||
       (!authorizedByAgent && (message.id !== activeDecisionId || busy))
     )
       return;
@@ -1295,6 +1413,7 @@ export function CreationAssistantPage({
         {
           id: crypto.randomUUID(),
           role: "result",
+          contextGeneration,
           prompt: message.prompt,
           result,
           artifactIds: found.map((artifact) => artifact.id),
@@ -1347,6 +1466,7 @@ export function CreationAssistantPage({
   }
 
   function scrollToLatest(): void {
+    releaseDisclosureScrollGuard();
     followScrollRef.current = true;
     setShowScrollButton(false);
     scrollRef.current?.scrollTo({
@@ -1359,7 +1479,7 @@ export function CreationAssistantPage({
     <div className="create-chat-workspace" data-window-platform={/Mac|iPhone|iPad|iPod/u.test(navigator.platform) ? "macos" : "windows"} data-preview-open={showArtifacts && artifacts.length > 0}>
     <aside className={`creation-assistant-sidebar${mobileSidebarOpen ? " is-mobile-open" : ""}`} aria-label={uiText("创作助手导航")}>
       <div className="creation-assistant-sidebar-header">
-        <strong>{uiText("创作助手")}</strong>
+        <strong>{uiText("Agent 助手")}</strong>
         {mobileSidebarOpen ? <button type="button" className="create-chat-icon-button creation-assistant-mobile-close" onClick={() => setMobileSidebarOpen(false)} aria-label={uiText("关闭侧边栏")} title={uiText("关闭侧边栏")}><X size={17} strokeWidth={1.7} /></button> : null}
       </div>
       <>
@@ -1367,8 +1487,6 @@ export function CreationAssistantPage({
           <Pencil size={16} strokeWidth={1.7} />
           <span>{uiText("新建聊天")}</span>
         </button>
-        <label className="creation-assistant-search"><Search size={15} aria-hidden="true" /><input type="search" value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)} aria-label={uiText("搜索创作会话")} placeholder={uiText("搜索创作会话")} /></label>
         <div ref={sidebarScrollRef} className="creation-assistant-sidebar-scroll">
           {activeSessionIndicator ? <span className="creation-assistant-active-indicator" aria-hidden="true" style={{ transform: `translateY(${activeSessionIndicator.top}px)`, height: activeSessionIndicator.height }} /> : null}
           {pinnedSessions.length ? <section className="creation-assistant-sidebar-section" aria-label={uiText("置顶")}>
@@ -1379,8 +1497,8 @@ export function CreationAssistantPage({
             <div className="creation-assistant-sidebar-label" id="creation-projects-heading"><span>{uiText("项目")}</span>
               <button type="button" onClick={createProject} aria-label={uiText("新建项目")} title={uiText("新建项目")}><Plus size={15} /></button></div>
             {projects.map((project) => {
-              const projectSessions = matchingSessions.filter((session) => session.projectId === project.id && !session.pinned);
-              const expanded = expandedProjects.includes(project.id) || Boolean(searchQuery);
+              const projectSessions = visibleSessions.filter((session) => session.projectId === project.id && !session.pinned);
+              const expanded = expandedProjects.includes(project.id);
               return <div key={project.id} className="creation-assistant-project">
                 <div className="creation-assistant-project-row">
                   {editingProjectId === project.id ? <input autoFocus aria-label={uiText("项目名称")} value={projectNameInput}
@@ -1391,13 +1509,16 @@ export function CreationAssistantPage({
                       onClick={() => setExpandedProjects((current) => expanded ? current.filter((id) => id !== project.id) : [...current, project.id])}>
                       <Folder size={16} strokeWidth={1.7} /><span title={project.name}>{project.name}</span><ChevronDown size={14} className={expanded ? "" : "creation-assistant-chevron-closed"} />
                     </button>}
-                  <DropdownMenu modal={false}><DropdownMenuTrigger asChild><button type="button" className="creation-assistant-row-action" aria-label={uiText("项目操作：{{ui:0}}", [project.name])}><MoreHorizontal size={15} /></button></DropdownMenuTrigger>
-                    <DropdownMenuContent side="right" align="start">
-                      <DropdownMenuItem onSelect={() => resetConversation(project.id)}>{uiText("在项目中新建聊天")}</DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => { setEditingProjectId(project.id); setProjectNameInput(project.name); }}>{uiText("重命名")}</DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => void removeProject(project.id)}>{uiText("删除项目")}</DropdownMenuItem>
-                    </DropdownMenuContent></DropdownMenu>
+                  <ActionMenu label={uiText("项目操作：{{ui:0}}", [project.name])}
+                    trigger={<button type="button" className="creation-assistant-row-action" aria-label={uiText("项目操作：{{ui:0}}", [project.name])}><MoreHorizontal size={15} /></button>}
+                    groups={[
+                      [
+                        { id: "new-chat", label: uiText("在项目中新建聊天"), icon: Plus, shortcut: "N", onSelect: () => resetConversation(project.id) },
+                        { id: "rename", label: uiText("重命名"), icon: Pencil, shortcut: "E", restoreFocus: false,
+                          onSelect: () => { setEditingProjectId(project.id); setProjectNameInput(project.name); } }
+                      ],
+                      [{ id: "remove", label: uiText("删除项目"), icon: X, onSelect: () => void removeProject(project.id) }]
+                    ]} />
                 </div>
                 {expanded ? <div className="creation-assistant-project-chats">
                   <button type="button" className="creation-assistant-project-new" onClick={() => resetConversation(project.id)}><Plus size={14} />{uiText("新建聊天")}</button>
@@ -1411,7 +1532,7 @@ export function CreationAssistantPage({
             <div className="creation-assistant-sidebar-label">{uiText("最近聊天")}</div>
             {ungroupedSessions.map(sessionRow)}
           </section> : null}
-          {!matchingSessions.length && projects.length ? <span className="creation-assistant-sidebar-empty">{uiText("还没有聊天")}</span> : null}
+          {!visibleSessions.length && projects.length ? <span className="creation-assistant-sidebar-empty">{uiText("还没有聊天")}</span> : null}
         </div>
       </>
       <div className="creation-assistant-sidebar-footer">
@@ -1432,6 +1553,7 @@ export function CreationAssistantPage({
         <h1 title={sessionTitle}>{messages.length ? sessionTitle : uiText("新对话")}</h1>
         <div className="create-chat-header-actions">
           {artifacts.length ? <button
+            ref={artifactToggleRef}
             type="button"
             onClick={() => setShowArtifacts((current) => !current)}
             aria-label={uiText(showArtifacts ? "收起成果预览" : "查看创作成果")}
@@ -1452,13 +1574,14 @@ export function CreationAssistantPage({
             className="create-chat-empty-scroll"
           >
             <div className="create-chat-welcome">
-              <h2>{uiText("今天想创作什么？")}</h2>
+              <h2>{uiText(assistantMode === "normal" ? "有什么想聊的？" : "今天想创作什么？")}</h2>
             </div>
           </div>
         ) : (
           <div
             ref={scrollRef}
             className="create-chat-scroll"
+            onClickCapture={event => pauseScrollForDisclosure(event.target)}
             data-create-chat-scroll
             onScroll={(event) => {
               const element = event.currentTarget;
@@ -1467,7 +1590,7 @@ export function CreationAssistantPage({
                   element.scrollTop -
                   element.clientHeight <
                 80;
-              followScrollRef.current = nearBottom;
+              if (!disclosureScrollGuardRef.current) followScrollRef.current = nearBottom;
               setShowScrollButton(!nearBottom);
             }}
           >
@@ -1478,7 +1601,7 @@ export function CreationAssistantPage({
               aria-live="polite"
               aria-relevant="additions text"
             >
-              {messages.map((message, messageIndex) =>
+              {messages.map((message) =>
                 message.role === "user" ? (
                   <AssistantMessageFrame
                     key={message.id}
@@ -1569,24 +1692,17 @@ export function CreationAssistantPage({
                       </div>
                     </div>
                   </div>
-                  {(() => {
-                    const previous = messages[messageIndex - 1];
-                    return previous?.role === "assistant" ? <AssistantProcessDetails
-                      reasoningSummary={previous.reasoningSummary} activitySteps={previous.activitySteps} calls={previous.toolCalls} /> : null;
-                  })()}
+
                   </div>
                 ) : message.role === "assistant" ? (
                   <AssistantMessageFrame
                     key={message.id}
                     role="assistant"
-                    label={uiText("创作助手")}
+                    label={CREATION_AGENT_LABELS[agentRuntime]}
                   >
-                    {message.content.trim() ? <AssistantResponse
-                      content={message.content}
-                      streaming={message.streaming}
-                    /> : null}
-                    {messages[messageIndex + 1]?.role !== "error" ? <AssistantProcessDetails
-                      reasoningSummary={message.reasoningSummary} activitySteps={message.activitySteps} streaming={message.streaming && !message.content.trim()} calls={message.toolCalls} statusLabel={message.streaming ? activity : undefined} /> : null}
+                    <AssistantMessageFlow content={message.content} segments={message.processSegments}
+                      reasoningSummary={message.reasoningSummary} activitySteps={message.activitySteps}
+                      streaming={message.streaming} calls={message.toolCalls} statusLabel={message.streaming ? activity : undefined} />
                     {agentInteraction?.messageId === message.id &&
                     agentInteraction.interaction.type === "permission" ? (
                       <AssistantPermissionCard
@@ -1630,7 +1746,7 @@ export function CreationAssistantPage({
                           if (agentInteraction?.messageId === message.id) {
                             // Keep form answers in the same durable history as typed messages.
                             // Insert before the continuing assistant response so future turns retain user/assistant order.
-                            const answerMessage: CreateChatMessage = { id: crypto.randomUUID(), role: "user", content: answers };
+                            const answerMessage: CreateChatMessage = { id: crypto.randomUUID(), contextGeneration, role: "user", content: answers };
                             setMessages((current) => current.flatMap((entry) => entry.id === message.id ? [answerMessage, entry] : [entry]));
                             agentInteraction.respond("submit", values);
                             setAgentInteraction(null);
@@ -1890,7 +2006,7 @@ export function CreationAssistantPage({
               autoFocus
               disabled={Boolean(agentInteraction)}
               placeholder={
-                isEmpty
+                assistantMode === "normal" ? uiText("发送消息…") : isEmpty
                   ? uiText("描述你想创作的内容…")
                   : uiText("继续补充或调整创作想法…")
               }
@@ -1906,6 +2022,8 @@ export function CreationAssistantPage({
               }}
             />
             <AssistantComposerToolbar>
+              {assistantMode === "normal" ? <button type="button" className="create-chat-icon-button" aria-label={uiText("上传图片")}
+                disabled={references.length >= 4} onClick={() => fileInputRef.current?.click()}><Paperclip size={17} /></button> : <>
               <DropdownMenu onOpenChange={(open) => { if (open) void loadAssetChoices().catch(() => undefined); }}>
                 <DropdownMenuTrigger asChild><button type="button" className="create-chat-icon-button" aria-label={uiText("添加创作素材")}
                   disabled={references.length >= 4}><Paperclip size={17} /></button></DropdownMenuTrigger>
@@ -1922,6 +2040,9 @@ export function CreationAssistantPage({
                     {uiText("模板")}: {scene.name}</DropdownMenuItem>)}
                 </DropdownMenuContent>
               </DropdownMenu>
+              </>}
+              <AssistantModeSelector value={assistantMode} disabled={busy || Boolean(queued.length)} onChange={changeAssistantMode} />
+              {assistantMode === "creative" ? <>
               <DropdownMenu onOpenChange={(open) => { if (open) setBoardSearchQuery(""); }}>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -1996,94 +2117,36 @@ export function CreationAssistantPage({
                   ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {composerMediaType === "video" ? (
+              </> : null}
+              <div className="create-chat-agent-actions">
+                {assistantMode === "creative" && onSelectImageModel ? <CommonImageModelSelector providers={imageProviders}
+                  providerId={activeImageProviderId} model={activeImageModel} disabled={busy} onSelect={onSelectImageModel} onSettings={onOpenSettings} /> : null}
+                <CreationAgentSelector value={agentRuntime} model={agentModel} textProviders={textProviders} textProviderId={selectedTextProvider?.id}
+                  statuses={agentStatuses} busy={busy} locked={messages.some(message => message.role === "user")}
+                  loading={agentsLoading} error={agentsError} onRefresh={() => void refreshAgents()} onSettings={onOpenSettings}
+                  onSelect={({ agent, model, textProviderId }) => {
+                    setAgentRuntime(agent); setAgentModel(model);
+                    if (agent === "pi") setSelectedTextProviderId(textProviderId);
+                  }} />
                 <button
                   type="button"
-                  className="create-chat-model"
-                  disabled={busy}
-                  onClick={onOpenSettings}
-                  aria-label={uiText("管理视频模型")}
+                  onClick={() => void submit()}
+                  disabled={(!value.trim() && !hasImageReferences) || Boolean(agentInteraction)}
+                  aria-label={uiText(agentRuntime === "pi" ? "发送给 Pi Agent" : agentRuntime === "codex" ? "发送给 Codex" : "发送给 Claude Code")}
+                  title={uiText(editingQueueIndex !== null ? "保存补充" : interpreting && canSteer && !mediaToolStarted && !agentInteraction ? "补充当前执行" : busy ? "加入下一轮" : "发送消息")}
+                  className="create-chat-send"
                 >
-                  <span>{activeVideoModelLabel || uiText("配置视频模型")}</span>
+                  <ArrowUp size={21} strokeWidth={2} />
                 </button>
-              ) : (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      className="create-chat-model"
-                      aria-label={uiText("选择图片模型")}
-                    >
-                      <span>
-                        {activeImageModel ||
-                          imageProviders.find(
-                            (provider) => provider.id === activeImageProviderId,
-                          )?.model ||
-                          uiText("选择图片模型")}
-                      </span>
-                      <ChevronDown size={13} aria-hidden="true" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="start"
-                    side="top"
-                    sideOffset={10}
-                    className="create-chat-model-menu w-64 max-h-72 overflow-y-auto"
-                  >
-                    <DropdownMenuLabel>{uiText("图片模型")}</DropdownMenuLabel>
-                    {imageProviders.map((provider) => (
-                      <DropdownMenuGroup key={provider.id}>
-                        <DropdownMenuLabel>{provider.name}</DropdownMenuLabel>
-                        {getProviderModels(provider).map((model) => (
-                          <DropdownMenuItem
-                            key={model}
-                            onSelect={() =>
-                              onSelectImageModel?.(provider.id, model)
-                            }
-                          >
-                            <span className="min-w-0 flex-1 truncate">
-                              {model}
-                            </span>
-                            {provider.id === activeImageProviderId &&
-                            model === (activeImageModel || provider.model) ? (
-                              <Check className="size-3.5" aria-hidden="true" />
-                            ) : null}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuGroup>
-                    ))}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuItem onSelect={onOpenSettings}>
-                        {uiText("管理模型")}
-                      </DropdownMenuItem>
-                    </DropdownMenuGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              <button
-                type="button"
-                onClick={() => void submit()}
-                disabled={(!value.trim() && !hasImageReferences) || Boolean(agentInteraction)}
-                aria-label={uiText("发送给 Pi Agent")}
-                title={uiText(editingQueueIndex !== null ? "保存补充" : interpreting && canSteer && !mediaToolStarted && !agentInteraction ? "补充当前执行" : busy ? "加入下一轮" : "发送消息")}
-                className="create-chat-send"
-              >
-                <ArrowUp size={21} strokeWidth={2} />
-              </button>
+              </div>
             </AssistantComposerToolbar>
           </AssistantComposerFrame>
-          <p className="create-chat-composer-hint" role="status">
-            {copyFailed
-              ? uiText("复制失败，请选择文字后手动复制。")
-              : copiedMessageId
-                ? uiText("已复制")
-                : uiText("Enter 发送，Shift + Enter 换行")}
-          </p>
+          {copyFailed || copiedMessageId ? <p className="create-chat-composer-hint" role="status">
+            {uiText(copyFailed ? "复制失败，请选择文字后手动复制。" : "已复制")}
+          </p> : null}
         </div>
 
-        {isEmpty ? (
+        {isEmpty && assistantMode === "creative" ? (
           <div
             className="create-chat-starters"
             aria-busy={starterPromptsLoading}
@@ -2126,12 +2189,14 @@ export function CreationAssistantPage({
       </div>
 
     </section>
-    {showArtifacts && artifacts.length ? <CreationArtifactPanel artifacts={artifacts}
+    {artifacts.length ? <CreationArtifactPanel key={conversationId} open={showArtifacts} artifacts={artifacts}
       onUpdate={(artifact, siblings = []) => setArtifacts((current) => [
-        ...current.filter((item) => item.id !== artifact.id && !siblings.some((extra) => extra.id === item.id)), artifact, ...siblings
+        ...current.map(item => item.id === artifact.id ? artifact : siblings.find(extra => extra.id === item.id) ?? item),
+        ...siblings.filter(extra => !current.some(item => item.id === extra.id))
       ])}
-      onClose={() => setShowArtifacts(false)} onOpenBoard={openCreationBoard}
+      onClose={() => { setShowArtifacts(false); artifactToggleRef.current?.focus(); }} onOpenBoard={openCreationBoard}
       onRefine={(artifact) => {
+        setTargetBoardId(artifact.boardId);
         setValue(`基于「${artifact.boardName}」的${artifact.mediaType === "video" || artifact.kind === "video" ? "视频" : "作品"}继续修改：`);
         if (window.matchMedia("(max-width: 1120px)").matches) setShowArtifacts(false);
         requestAnimationFrame(() => textareaRef.current?.focus());

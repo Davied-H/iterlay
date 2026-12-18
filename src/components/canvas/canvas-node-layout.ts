@@ -64,7 +64,7 @@ const UNKNOWN_LAYOUT: CanvasNodeLayoutDefinition = {
 };
 
 export function getCanvasNodeLayoutDefinition(type: string | undefined): CanvasNodeLayoutDefinition {
-  if (type === "codeCanvasNode") return { defaultWidth: 680, minWidth: 680, defaultHeight: 500 };
+  if (type === "codeCanvasNode") return { defaultWidth: 680, minWidth: 360, defaultHeight: 500 };
   if (type === "imageNode") return IMAGE_LAYOUT;
   if (type === "linkNode") return { defaultWidth: 360, minWidth: 240, defaultHeight: 216 };
   if (type === "noteNode") return { defaultWidth: 320, minWidth: 200, defaultHeight: 220 };

@@ -9,7 +9,7 @@ A complete fictional speaker example for generating, editing, comparing and deli
 1. Download `field-starter.zip` from the Agent page, unzip it and open `site/index.html`. This is an offline static website: no build step, account or external CDN. Its orange/green controls switch between the actual original and edited images.
 2. In the Iterlay board list, choose **Import board** and open `field-starter.itb`; you can also drop the `.itb` into the workbench. Find **FIELD · 便携音箱视觉探索**. If names are duplicated, identify the newly imported board before proceeding.
 3. The board contains the original burnt-orange product image, a sage editing node, outdoor image and poster. The sage node preserves the real orange v1 → sage v2 history. Orange is both the original and the reference for the other three images; sage is an edit variant.
-4. Open Settings → Coding Agent and install the CLI and the Skill for your agent. In your project's terminal, invoke `$using-iterlay` in Codex or `/using-iterlay` in Claude Code, then give it the delivery task below.
+4. Open Settings → Coding Agent and install the CLI and the Skill for your agent. In your project's terminal, invoke `$iterlay-cli` in Codex or `/iterlay-cli` in Claude Code, then give it the delivery task below.
 
 After installation, an existing terminal may need to be reopened; alternatively use the launcher path shown in settings. The CLI may start Iterlay to establish its local connection. You do not need to read App settings files or share your API key with the agent.
 

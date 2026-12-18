@@ -79,8 +79,9 @@ interface LibraryShellProps {
   imageProviders?: import("@shared/types").ProviderConfig[];
   activeImageProviderId?: string;
   activeImageModel?: string;
-  activeVideoModelLabel?: string;
   onSelectImageModel?: (providerId: string, model: string) => void;
+  textProviders?: import("@shared/types").TextProviderConfig[];
+  activeTextProviderId?: string;
   boards: BoardSummary[];
   activeBoardGenerations?: ActiveBoardGeneration[];
   activeBoardId?: string;
@@ -596,7 +597,7 @@ export function LibraryShell(props: LibraryShellProps): React.ReactElement {
           onClick={(event) => { event.stopPropagation(); setTab("create"); }}
           className="library-sidebar-create relative mx-3 mb-2 flex h-9 shrink-0 items-center justify-center gap-2 overflow-hidden rounded-md bg-foreground px-3 text-[13px] font-semibold text-background transition-[background-color,transform] duration-150 hover:bg-foreground/90 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[oklch(var(--library-sidebar))] motion-reduce:transition-none [-webkit-app-region:no-drag]"
         >
-          <span>{uiText("创作助手")}</span>
+          <span>{uiText("Agent 助手")}</span>
         </button>
 
         {props.onOpenCommandPalette ? (
@@ -899,7 +900,7 @@ export function LibraryShell(props: LibraryShellProps): React.ReactElement {
             key={tab}
             className="flex min-h-0 flex-1 flex-col"
             initial={reduceMotion ? { opacity: 0 } : tab === "create" ? { opacity: 0, x: 20, scale: 0.992 } : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
+            animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : tab === "create" ? { opacity: 0, x: 20, scale: 0.992 } : { opacity: 0, y: -6 }}
             transition={{ duration: reduceMotion ? 0.16 : tab === "create" ? 0.42 : 0.24, ease: [0.16, 1, 0.3, 1] }}
           >
@@ -910,8 +911,9 @@ export function LibraryShell(props: LibraryShellProps): React.ReactElement {
                 imageProviders={props.imageProviders}
                 activeImageProviderId={props.activeImageProviderId}
                 activeImageModel={props.activeImageModel}
-                activeVideoModelLabel={props.activeVideoModelLabel}
                 onSelectImageModel={props.onSelectImageModel}
+                textProviders={props.textProviders}
+                activeTextProviderId={props.activeTextProviderId}
                 boards={boards}
                 activeBoardId={activeBoardId}
                 canUseAgent={props.canCollaborateScene}

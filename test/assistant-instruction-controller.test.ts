@@ -33,12 +33,28 @@ describe("assistant instruction execution", () => {
     const deps = options();
     await createAssistantInstructionSender(deps)("  帮我完善  ", "显示内容", false, false, true);
     const request = start.mock.calls[0]?.[0] as unknown as CollaborateSceneRequest;
-    expect(request).toMatchObject({ instruction: "帮我完善", locale: "en-US", conversationId: "conversation", recordInHistory: false, generationSettings: { count: 2, maxCount: 8 }, memoryQuery: { boardId: "board", sceneId: "scene" }, agentMode: true });
+    expect(request).toMatchObject({ instruction: "帮我完善", locale: "en-US", conversationId: "conversation", recordInHistory: false, generationSettings: { count: 2, maxCount: 8 }, memoryQuery: { boardId: "board", sceneId: "scene" }, agentMode: false, adviceOnly: true });
     expect(request.referenceImages).toHaveLength(4);
     expect(request.conversation).toEqual([{ role: "user", content: "已有对话" }]);
     expect(request.currentFields?.at(-1)).toEqual({ label: "当前提示词上下文", value: "用户选择的上下文" });
     expect(deps.assistantBackgroundRequestRef.current).toBe(true);
     expect(deps.setAssistantValue).not.toHaveBeenCalled();
+  });
+  it.each([true, false])("后台分析只显示建议，手动生成保留确认流程，后台=%s", async (background) => {
+    start.mockClear();
+    const deps = options();
+    await createAssistantInstructionSender(deps)("继续创作", "", false, !background, background);
+    const [request, handlers] = start.mock.calls[0] as [CollaborateSceneRequest, { onResult: (result: unknown) => void }];
+    expect(Boolean(request.adviceOnly)).toBe(background);
+    expect(request.agentMode).toBe(!background);
+    const result = { message: "建议保留原构图", fields: [{ label: "提示词", value: "继续创作" }], actions: [{ type: "generate" }] };
+    handlers.onResult(result);
+    expect(deps.receivePromptAssistantResult).toHaveBeenCalledTimes(background ? 0 : 1);
+    if (background) {
+      expect(deps.setAssistantStreaming).toHaveBeenLastCalledWith(false);
+      expect(deps.setAssistantValue).not.toHaveBeenCalled();
+      expect(deps.assistantStreamRef.current).toBeNull();
+    }
   });
   it("keeps the edit target first and uses the edit workflow with three auxiliary images", async () => {
     start.mockClear();

@@ -7,6 +7,9 @@ import type {
 } from "../../shared/types.js";
 import type { CreationArtifact, CreationSession } from "../../shared/creation-session.js";
 import { MutationQueue, writeJsonAtomic } from "./atomic-json.js";
+import { normalizeProcessSegments } from "../../shared/assistant-flow.js";
+import { isCreationAgentId } from "../../shared/creation-agent.js";
+import { isAssistantMode } from "../../shared/assistant-mode.js";
 
 const MAX_CONVERSATION_COUNT = 500;
 const MAX_MESSAGE_LENGTH = 12_000;
@@ -149,6 +152,9 @@ function normalizeCreationSession(input: CreationSession): CreationSession {
   const text = (value: unknown, length: number): string => typeof value === "string" ? value.trim().slice(0, length) : "";
   return {
     ...input,
+    agentRuntime: isCreationAgentId(input.agentRuntime) ? input.agentRuntime : "pi",
+    assistantMode: isAssistantMode(input.assistantMode) ? input.assistantMode : "creative",
+    contextGeneration: Number.isSafeInteger(input.contextGeneration) && input.contextGeneration! >= 0 && input.contextGeneration! <= 1_000_000 ? input.contextGeneration : 0,
     title: text(input.title, 160) || "未命名创作",
     projectId: text(input.projectId, 64) || undefined,
     draft: text(input.draft, 12000),
@@ -160,13 +166,15 @@ function normalizeCreationSession(input: CreationSession): CreationSession {
       return { ...safe, name: text(reference.name, 200), imagePath: text(reference.imagePath, 1000) || undefined };
     }),
     messages: input.messages.slice(-300).map((message) => ({ ...message,
+      contextGeneration: Number.isSafeInteger(message.contextGeneration) && message.contextGeneration! >= 0 && message.contextGeneration! <= 1_000_000 ? message.contextGeneration : 0,
       references: message.references?.slice(0, 24).map((reference) => {
         const safe = { ...reference };
         delete safe.dataBase64;
         delete safe.previewUrl;
         return { ...safe, name: text(reference.name, 200), imagePath: text(reference.imagePath, 1000) || undefined };
       }),
-      content: text(message.content, 12000), prompt: text(message.prompt, 12000) || undefined,
+      content: typeof message.content === "string" ? message.content.replaceAll("\u0000", "").slice(0, 12000) : "", prompt: text(message.prompt, 12000) || undefined,
+      processSegments: normalizeProcessSegments(message.processSegments, Math.min(message.content.length, 12000)),
       reasoningSummary: text(message.reasoningSummary, 24000) || undefined,
       activitySteps: Array.isArray(message.activitySteps) ? message.activitySteps.slice(-100).map((step) => text(step, 2000)).filter(Boolean) : undefined,
       toolCalls: message.toolCalls?.slice(-100)

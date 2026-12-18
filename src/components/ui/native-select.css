@@ -1,0 +1,48 @@
+.native-select {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.native-select > .native-select-control {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  padding-inline-start: 12px;
+  padding-inline-end: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  cursor: pointer;
+  outline: none;
+}
+.native-select > .native-select-indicator {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 12px;
+  width: 14px;
+  height: 14px;
+  transform: translateY(-50%);
+  color: hsl(var(--muted-foreground));
+  pointer-events: none;
+}
+.native-select > .native-select-control:not(:disabled):hover {
+  border-color: hsl(var(--muted-foreground) / .5);
+}
+.native-select > .native-select-control:focus-visible {
+  border-color: hsl(var(--ring));
+  box-shadow: 0 0 0 2px hsl(var(--ring) / .14);
+}
+.native-select > .native-select-control:disabled + .native-select-indicator { opacity: .5; }
+@media (prefers-reduced-motion: reduce) {
+  .native-select > .native-select-control { transition: none; }
+}
+@media (forced-colors: active) {
+  .native-select > .native-select-indicator { color: ButtonText; }
+  .native-select > .native-select-control:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}

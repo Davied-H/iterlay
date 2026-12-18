@@ -1,9 +1,10 @@
+import { CanvasNodeToolbar as NodeToolbar } from "../canvas/CanvasNodeToolbar";
 import { CanvasSelectionCountContext } from "../canvas/canvas-selection-context";
 import { memo, useContext, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { NodeToolbar, Position, useStore, type NodeProps } from '@xyflow/react';
+import { NodeResizeControl, Position, useStore, type NodeProps } from '@xyflow/react';
 import { SiHtml5, SiReact, SiVuedotjs } from 'react-icons/si';
 import { resolveImageToolbarSide } from '../canvas/image-toolbar-position';
-import { Code2, Play, Square, AlignLeft, Terminal, Monitor, Tablet, Smartphone, RotateCw } from 'lucide-react';
+import { Code2, Play, Square, AlignLeft, Terminal, Monitor, Tablet, Smartphone, RotateCw, Maximize2 } from 'lucide-react';
 import { CANVAS_EDITOR_FLUSH_EVENT, type BoardCanvasNode, type CanvasFramework } from '@shared/types';
 import { useUiText } from '@/i18n';
 import { translateSourceText } from '@/i18n/ui-text';
@@ -18,9 +19,13 @@ export interface CodeCanvasData extends Record<string, unknown> {
   code: string;
   framework: CanvasFramework;
   title?: string;
+  previewMode?: "responsive" | "device";
   previewWidth?: number;
   previewHeight?: number;
-  onChange?: (id: string, patch: Partial<BoardCanvasNode>) => void;
+  displayWidth?: number;
+  displayHeight?: number;
+  onBeforeChange?: () => void;
+  onChange?: (id: string, patch: Partial<BoardCanvasNode>, recordHistory?: boolean) => void;
 }
 const FRAMEWORKS = { html: { label: 'HTML', icon: SiHtml5 }, react: { label: 'React', icon: SiReact }, vue: { label: 'Vue', icon: SiVuedotjs } };
 function CodeCanvasNodeComponent({ id, data, selected, dragging }: NodeProps) {
@@ -28,6 +33,7 @@ function CodeCanvasNodeComponent({ id, data, selected, dragging }: NodeProps) {
   const hasMultipleSelection = useContext(CanvasSelectionCountContext) > 1;
   const value = data as CodeCanvasData;
   const frame = useRef<HTMLIFrameElement>(null);
+  const [resizeSize, setResizeSize] = useState<{ width: number; height: number } | null>(null);
   const [hovered, setHovered] = useState(false);
   const hideToolbar = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToolbar = () => { if (hideToolbar.current) clearTimeout(hideToolbar.current); setHovered(true); };
@@ -45,12 +51,14 @@ function CodeCanvasNodeComponent({ id, data, selected, dragging }: NodeProps) {
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [entries, setEntries] = useState<SandboxConsoleEntry[]>([]);
+  const previewMode = value.previewMode ?? "responsive";
+  const responsive = previewMode === "responsive";
   const previewWidth = value.previewWidth ?? 680;
   const previewHeight = value.previewHeight ?? 440;
   function resizePreview(width: number, height: number) {
     const clamp = (size: number) => Math.round(Math.max(240, Math.min(3840, size)));
     if (!Number.isFinite(width) || !Number.isFinite(height)) return;
-    value.onChange?.(id, { previewWidth: clamp(width), previewHeight: clamp(height) });
+    value.onChange?.(id, { previewMode: "device", previewWidth: clamp(width), previewHeight: clamp(height) });
   }
   const [error, setError] = useState('');
   const [, setStatus] = useState('尚未运行');
@@ -112,7 +120,7 @@ function CodeCanvasNodeComponent({ id, data, selected, dragging }: NodeProps) {
     persisted.current = code; draftRef.current = code; setDraft(code);
     value.onChange?.(id, { framework, code });
   }
-  return <section data-code-canvas-node="" className={`canvas-node-card code-canvas ${selected ? 'canvas-workflow-node--selected' : ''}`} aria-label={uiText('Canvas 代码组件')} onPointerEnter={showToolbar} onPointerLeave={scheduleHide}>
+  return <section data-code-canvas-node="" data-resizing={resizeSize ? "true" : undefined} style={{ width: resizeSize?.width ?? value.displayWidth ?? 680, height: resizeSize?.height ?? value.displayHeight ?? 500 }} className={`canvas-node-card code-canvas ${selected ? 'canvas-workflow-node--selected' : ''}`} aria-label={uiText('Canvas 代码组件')} onPointerEnter={showToolbar} onPointerLeave={scheduleHide}>
     <header className="code-canvas__header"><Code2 size={14} aria-hidden /><span className="code-canvas__title">{value.title || 'Canvas'}</span><span className="code-canvas__framework" role="img" aria-label={FRAMEWORKS[value.framework].label} title={FRAMEWORKS[value.framework].label}><FrameworkIcon aria-hidden /></span></header>
     <NodeToolbar isVisible={!hasMultipleSelection && !dragging && (Boolean(selected) || hovered)} position={toolbarPosition} offset={10} align="center" className="nodrag nopan nowheel">
       <div className="video-node-toolbar code-canvas__toolbar" role="toolbar" aria-label={uiText('Canvas 操作')} onPointerDown={e => e.stopPropagation()} onPointerEnter={showToolbar} onPointerLeave={scheduleHide}>
@@ -145,15 +153,16 @@ function CodeCanvasNodeComponent({ id, data, selected, dragging }: NodeProps) {
       </div>
     </NodeToolbar>
     {deviceOpen && <div className="nodrag nopan nowheel code-canvas__devices" role="group" aria-label={uiText('预览设备尺寸')} onPointerDown={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-      {[{ label: '桌面', width: 1280, height: 800, icon: Monitor }, { label: '平板', width: 768, height: 1024, icon: Tablet }, { label: '手机', width: 390, height: 844, icon: Smartphone }].map(device => <button key={device.label} type="button" aria-pressed={previewWidth === device.width && previewHeight === device.height} onClick={() => resizePreview(device.width, device.height)} title={`${device.width} × ${device.height}`}><device.icon size={13} />{uiText(device.label)}</button>)}
-      <label>{uiText("宽")}<input key={`width-${previewWidth}`} aria-label={uiText('预览宽度')} type="number" min={240} max={3840} defaultValue={previewWidth} onBlur={event => resizePreview(Number(event.target.value), previewHeight)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
+      <button type="button" aria-pressed={responsive} onClick={() => value.onChange?.(id, { previewMode: "responsive" })}><Maximize2 size={13} />{uiText("自适应")}</button>
+      {[{ label: '桌面', width: 1280, height: 800, icon: Monitor }, { label: '平板', width: 768, height: 1024, icon: Tablet }, { label: '手机', width: 390, height: 844, icon: Smartphone }].map(device => <button key={device.label} type="button" aria-pressed={!responsive && previewWidth === device.width && previewHeight === device.height} onClick={() => resizePreview(device.width, device.height)} title={`${device.width} × ${device.height}`}><device.icon size={13} />{uiText(device.label)}</button>)}
+      <label>{uiText("宽")}<input key={`width-${previewWidth}`} aria-label={uiText('预览宽度')} disabled={responsive} type="number" min={240} max={3840} defaultValue={previewWidth} onBlur={event => resizePreview(Number(event.target.value), previewHeight)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
       <span aria-hidden>×</span>
-      <label>{uiText("高")}<input key={`height-${previewHeight}`} aria-label={uiText('预览高度')} type="number" min={240} max={3840} defaultValue={previewHeight} onBlur={event => resizePreview(previewWidth, Number(event.target.value))} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
-      <button type="button" aria-label={uiText('旋转设备')} title={uiText('横竖屏切换')} onClick={() => resizePreview(previewHeight, previewWidth)}><RotateCw size={13} /></button>
+      <label>{uiText("高")}<input key={`height-${previewHeight}`} aria-label={uiText('预览高度')} disabled={responsive} type="number" min={240} max={3840} defaultValue={previewHeight} onBlur={event => resizePreview(previewWidth, Number(event.target.value))} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} /></label>
+      <button type="button" aria-label={uiText('旋转设备')} disabled={responsive} title={uiText('横竖屏切换')} onClick={() => resizePreview(previewHeight, previewWidth)}><RotateCw size={13} /></button>
     </div>}
-    <div className="nodrag nopan nowheel code-canvas__body" onPointerDown={e => e.stopPropagation()} onWheel={e => e.stopPropagation()} onKeyDown={e => { e.stopPropagation(); if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); start(); } }}>
+    <div className="nodrag nopan nowheel code-canvas__body" style={resizeSize ? { pointerEvents: 'none' } : undefined} onPointerDown={e => e.stopPropagation()} onWheel={e => e.stopPropagation()} onKeyDown={e => { e.stopPropagation(); if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); start(); } }}>
       {tab === 'code' && <Suspense fallback={<div className="code-canvas__editor-loading">{uiText('正在加载编辑器…')}</div>}><CodeEditor code={draft} framework={value.framework} onChange={code => { draftRef.current = code; setDraft(code); }} onCommit={commit} /></Suspense>}
-      {run && <PreviewViewport frame={frame} runKey={run.key} visible={tab === 'preview'} width={previewWidth} height={previewHeight} />}
+      {run && <PreviewViewport frame={frame} runKey={run.key} visible={tab === 'preview'} mode={previewMode} width={previewWidth} height={previewHeight} />}
       {!run && tab === 'preview' && <div className="code-canvas__empty"><Code2 size={24} aria-hidden /><p>{uiText('点击运行，预览你的作品')}</p><span>{uiText('支持 HTML、React JSX 和 Vue 单文件组件')}</span></div>}
     </div>
     {consoleOpen && <ConsolePanel entries={entries} running={Boolean(run)} onClear={() => setEntries([])} onClose={() => setConsoleOpen(false)} onExecute={expression => {
@@ -161,6 +170,18 @@ function CodeCanvasNodeComponent({ id, data, selected, dragging }: NodeProps) {
       frame.current?.contentWindow?.postMessage({ source: 'iterlay-code-host', type: 'evaluate', expression }, '*');
     }} />}
     {error && !consoleOpen && <pre className="nodrag nopan nowheel code-canvas__error" role="alert">{error}</pre>}
+    {!hasMultipleSelection && !dragging && !value.locked && value.onChange ? <NodeResizeControl
+      position="bottom-right" minWidth={360} minHeight={260} maxWidth={3840} maxHeight={3840} keepAspectRatio={false}
+      className={`group image-node-resize-handle${selected ? ' is-visible' : ''}`}
+      onResizeStart={(_event, size) => { commit(); value.onBeforeChange?.(); setResizeSize({ width: size.width, height: size.height }); }}
+      onResize={(_event, size) => setResizeSize({ width: size.width, height: size.height })}
+      onResizeEnd={(_event, size) => {
+        value.onChange?.(id, { displayWidth: Math.round(size.width), displayHeight: Math.round(size.height) }, false);
+        setResizeSize(null);
+      }}>
+      <span aria-hidden className="absolute bottom-1 right-1 h-3.5 w-3.5 scale-75 rounded-[4px] bg-[#e8e8e4]/0 transition-[background-color,transform] duration-200 group-hover:scale-100 group-hover:bg-[#e8e8e4]/80 group-active:scale-90 motion-reduce:transition-none dark:group-hover:bg-accent" />
+      <span aria-hidden className="relative h-2.5 w-2.5 origin-bottom-right rounded-br-[7px] border-b-[1.5px] border-r-[1.5px] border-current" />
+    </NodeResizeControl> : null}
   </section>;
 }
 export const CodeCanvasNode = memo(CodeCanvasNodeComponent);

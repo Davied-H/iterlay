@@ -93,7 +93,6 @@ export function registerSettingsIpc({
       piAgentExtensionPaths: payload.piAgentExtensionPaths,
       piAgentCustomSkillPaths: payload.piAgentCustomSkillPaths,
       piAgentCustomExtensionPaths: payload.piAgentCustomExtensionPaths,
-      piAgentMaxTurns: payload.piAgentMaxTurns,
       piAgentWebSearchMaxResults: payload.piAgentWebSearchMaxResults,
       boardAssistantAwarenessEnabled: payload.boardAssistantAwarenessEnabled,
       boardAssistantIntentSuggestionsEnabled: payload.boardAssistantIntentSuggestionsEnabled,

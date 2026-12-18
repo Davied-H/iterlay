@@ -74,16 +74,19 @@ function resourceUrl(value: string): URL {
   return url;
 }
 
-interface SiteResource {
+export interface SiteResource {
   status: number;
   location?: string;
   contentType: string;
   bytes: Buffer;
+  frameOptions?: string;
+  contentSecurityPolicy?: string;
 }
-type ResourceFetcher = (
+export type ResourceFetcher = (
   url: URL,
   limit: number,
   deadline: number,
+  headersOnly?: boolean,
 ) => Promise<SiteResource>;
 
 /** 每跳独立校验并将DNS结果绑定到连接，自动图标请求不携带Cookie或凭据。 */
@@ -91,6 +94,7 @@ export const fetchSiteResource: ResourceFetcher = async (
   url,
   limit,
   deadline,
+  headersOnly = false,
 ) => {
   const checked = resourceUrl(url.href);
   const host = checked.hostname.replace(/^\[|\]$/gu, "");
@@ -147,6 +151,13 @@ export const fetchSiteResource: ResourceFetcher = async (
             contentType,
             bytes: Buffer.alloc(0),
           });
+          return;
+        }
+        if (headersOnly) {
+          response.destroy();
+          resolve({ status, contentType, bytes: Buffer.alloc(0),
+            frameOptions: String(response.headers["x-frame-options"] ?? ""),
+            contentSecurityPolicy: String(response.headers["content-security-policy"] ?? "") });
           return;
         }
         if (Number(response.headers["content-length"]) > limit) {

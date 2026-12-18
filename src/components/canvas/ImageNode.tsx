@@ -485,8 +485,9 @@ function ImageNodeComponent({ data, id, selected, width, height }: NodeProps): R
         onDeleteComment={onDeleteComment}
       />
 
-      {showNodeChrome && toolbarVisible ? (
+      {showNodeChrome ? (
         <ImageNodeToolbar
+          visible={toolbarVisible}
           nodeId={id}
           image={image}
           canEdit={canEdit}

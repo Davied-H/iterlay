@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { createIterlayAgentTools } from "../electron/pi-agent-tools.js";
 
 describe("Iterlay Pi Agent tools", () => {
+  it.each(["generate_image", "edit_image"])("enforces the shared image selection at the execution boundary for %s", async name => {
+    const bridge = vi.fn(async () => ({ generationId: "shared-task" }));
+    const selection = { providerId: "shared-provider", model: "shared-model" };
+    const tool = createIterlayAgentTools("/tmp/iterlay", { imageSelection: selection, preserveView: true }, bridge).find(tool => tool.name === name)!;
+    await tool.execute("call", { prompt: "image", providerId: "agent-guessed-provider", model: "agent-guessed-model" });
+    expect(bridge).toHaveBeenCalledWith("/tmp/iterlay", name, { prompt: "image", ...selection, preserveView: true });
+  });
   it("exposes the complete Iterlay workspace tool catalog", () => {
     const tools = createIterlayAgentTools("/tmp/iterlay", {}, vi.fn());
     expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([

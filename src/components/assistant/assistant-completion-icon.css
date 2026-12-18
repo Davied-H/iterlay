@@ -1,0 +1,16 @@
+.assistant-completion-icon { display: inline-flex; width: 16px; height: 16px; flex: none; align-items: center; justify-content: center; color: var(--chat-secondary, currentColor); vertical-align: middle; }
+.assistant-completion-icon > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.assistant-completion-icon__rim { stroke: currentColor; fill: currentColor; fill-opacity: 0; stroke-opacity: .3; transition: fill-opacity 160ms ease, stroke-opacity 160ms ease; }
+.assistant-completion-icon__arc { stroke: currentColor; transform-origin: 9px 9px; animation: assistant-completion-spin 1000ms linear infinite; }
+.assistant-completion-icon[data-completion-state="completed"] .assistant-completion-icon__rim { fill-opacity: 1; stroke-opacity: 1; }
+.assistant-completion-icon__check { stroke: var(--chat-surface, #fff); stroke-dasharray: 1; stroke-dashoffset: 0; }
+.assistant-completion-icon[data-completion-state="error"] { color: hsl(var(--destructive)); }
+.assistant-completion-icon[data-completion-animate="true"] > svg { animation: assistant-completion-pop 300ms cubic-bezier(.16, 1, .3, 1); }
+.assistant-completion-icon[data-completion-animate="true"] .assistant-completion-icon__check { animation: assistant-completion-check 240ms ease-out 70ms both; }
+@keyframes assistant-completion-spin { to { transform: rotate(360deg); } }
+@keyframes assistant-completion-pop { 0% { transform: scale(.88); } 55% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@keyframes assistant-completion-check { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .assistant-completion-icon *, .assistant-completion-icon[data-completion-animate="true"] > svg { animation: none !important; transition: none; }
+}
+.chain-of-thought-reveal[data-open="false"] .assistant-completion-icon__arc { animation-play-state: paused; }

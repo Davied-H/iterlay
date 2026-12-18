@@ -24,7 +24,7 @@ export type CanvasOptionalAssetShortcut =
   | "remove-background"
   | "switch-version";
 
-export type CanvasCreateNodeType = "generation" | "video-generation" | "text";
+export type CanvasCreateNodeType = "generation" | "video-generation" | "text" | "note" | "link" | "canvas";
 
 export type CanvasShortcutCommand =
   | { type: "create-node"; nodeType: CanvasCreateNodeType }
@@ -217,9 +217,9 @@ export function planCanvasShortcut(
     return { type: "ignore" };
   }
 
-  if (action === "create-image" || action === "create-video" || action === "create-text") {
+  if (action === "create-image" || action === "create-video" || action === "create-text" || action === "create-note" || action === "create-link" || action === "create-canvas") {
     if (snapshot.gestureActive) return { type: "ignore" };
-    const nodeType = action === "create-image" ? "generation" : action === "create-video" ? "video-generation" : "text";
+    const nodeType = action === "create-image" ? "generation" : action === "create-video" ? "video-generation" : action === "create-note" ? "note" : action === "create-link" ? "link" : action === "create-canvas" ? "canvas" : "text";
     return snapshot.availableCreateTypes?.includes(nodeType)
       ? command({ type: "create-node", nodeType })
       : { type: "ignore" };

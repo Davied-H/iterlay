@@ -1,3 +1,4 @@
+import { CanvasNodeToolbar as NodeToolbar } from "./CanvasNodeToolbar";
 import { useUiText } from "@/i18n";
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlignCenter, AlignLeft, AlignRight, Bold, FileText, Plus, StickyNote, Type } from "lucide-react";
@@ -5,7 +6,7 @@ import type { BoardTextNode, CanvasTextStyle } from "@shared/types";
 import { canvasNoteTextColor, normalizeCanvasColor, normalizeCanvasTextStyle } from "@shared/canvas-appearance";
 import { CanvasColorPicker } from "./CanvasColorPicker";
 import "./canvas-appearance.css";
-import { Handle, NodeResizeControl, NodeToolbar, Position, useReactFlow, type NodeProps } from "@xyflow/react";
+import { Handle, NodeResizeControl, Position, useReactFlow, type NodeProps } from "@xyflow/react";
 import { cn } from "@/lib/utils";
 import { useDebouncedNodeCommit } from "./use-debounced-node-commit";
 import { useDelayedConnectionPoints } from "./use-delayed-connection-points";

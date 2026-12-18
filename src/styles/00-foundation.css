@@ -158,3 +158,38 @@ body {
   -webkit-app-region: no-drag;
 }
 
+
+/* 画布在顶栏下方延伸，只对这条 48px 的区域采样。 */
+.workbench-page-header[data-workspace-topbar] {
+  --glass-tint: rgb(252 253 255 / 54%);
+  --glass-shine: rgb(255 255 255 / 55%);
+  --glass-rim: rgb(255 255 255 / 82%);
+  --glass-shadow: rgb(30 42 65 / 9%);
+  border-radius: 0 0 14px 14px;
+  background-color: hsl(var(--background));
+  box-shadow:
+    inset 0 1px 0 var(--glass-shine),
+    inset 0 -1px 0 var(--glass-rim),
+    0 1px 1px var(--glass-shadow),
+    0 5px 16px -7px var(--glass-shadow);
+}
+
+.dark .workbench-page-header[data-workspace-topbar] {
+  --glass-tint: rgb(23 25 30 / 65%);
+  --glass-shine: rgb(225 238 255 / 10%);
+  --glass-rim: rgb(235 244 255 / 20%);
+  --glass-shadow: rgb(0 0 0 / 25%);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    .workbench-page-header[data-workspace-topbar] {
+      background:
+        radial-gradient(ellipse 58% 140% at 12% -65%, var(--glass-shine), transparent 100%),
+        radial-gradient(ellipse 42% 115% at 94% 155%, var(--glass-shine), transparent 100%),
+        linear-gradient(to top, var(--glass-shine), transparent 5px),
+        var(--glass-tint);
+      backdrop-filter: blur(16px) saturate(155%);
+    }
+  }
+}

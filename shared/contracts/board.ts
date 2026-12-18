@@ -1,3 +1,4 @@
+import { CANVAS_CODE_LIMIT } from "../code-canvas.js";
 import { normalizeCanvasColor, normalizeCanvasTextStyle, type CanvasTextStyle } from "../canvas-appearance.js";
 export type { CanvasTextStyle } from "../canvas-appearance.js";
 
@@ -103,6 +104,7 @@ export interface BoardLinkNode extends BoardNodeBase {
   url: string;
   description?: string;
   viewMode?: "card" | "preview";
+  previewEngine?: "iframe" | "browser";
   cardWidth?: number;
   previewWidth?: number;
   previewHeight?: number;
@@ -116,6 +118,7 @@ export const CANVAS_EDITOR_FLUSH_EVENT = "iterlay:canvas-editor:flush";
 export type CanvasFramework = "html" | "react" | "vue";
 export interface BoardCanvasNode extends BoardNodeBase {
   type: "canvas";
+  previewMode?: "responsive" | "device";
   previewWidth?: number;
   previewHeight?: number;
   framework: CanvasFramework;
@@ -255,9 +258,10 @@ export function normalizeBoardNode(value: unknown): BoardNode | null {
   if (node.type === "comic-drama-entry") return normalizeComicDramaEntryNode(value);
   if (node.type === "video-sequence-entry") return normalizeVideoSequenceEntryNode(value);
   if (node.type === "canvas") {
-    if (!["html", "react", "vue"].includes(String(node.framework)) || typeof node.code !== "string" || node.code.length > 100_000) return null;
+    if (!["html", "react", "vue"].includes(String(node.framework)) || typeof node.code !== "string" || node.code.length > CANVAS_CODE_LIMIT) return null;
     const validDimension = (value: unknown) => value === undefined || (typeof value === "number" && Number.isInteger(value) && value >= 240 && value <= 3840);
     if (!validDimension(node.previewWidth) || !validDimension(node.previewHeight)) return null;
+    if (node.previewMode !== undefined && node.previewMode !== "responsive" && node.previewMode !== "device") return null;
     return { ...node, type: "canvas" } as BoardCanvasNode;
   }
   if (node.type === "text") {
@@ -266,6 +270,7 @@ export function normalizeBoardNode(value: unknown): BoardNode | null {
   }
   if (node.type === "link") {
     if (typeof node.url !== "string" || node.url.length > 2048 || (node.title !== undefined && (typeof node.title !== "string" || node.title.length > 200)) || (node.description !== undefined && (typeof node.description !== "string" || node.description.length > 1000))) return null;
+    if (node.previewEngine !== undefined && node.previewEngine !== "iframe" && node.previewEngine !== "browser") return null;
     if (node.viewMode !== undefined && node.viewMode !== "card" && node.viewMode !== "preview") return null;
     const validSize = (value: unknown, min: number, max: number) => value === undefined || (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max);
     if (!validSize(node.cardWidth, 240, 1200) || !validSize(node.previewWidth, 360, 1600) || !validSize(node.previewHeight, 320, 1200)) return null;
@@ -409,6 +414,7 @@ export interface BoardData {
 }
 
 export interface BoardSummary {
+  draft?: boolean;
   id: string;
   name: string;
   kind?: "standard" | "comic-drama";

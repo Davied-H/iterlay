@@ -9,7 +9,7 @@
 1. 在官网 Agent 页面下载 `field-starter.zip`，解压后直接打开 `site/index.html`。这是可以离线使用的静态网页，不需要构建、账号或第三方 CDN。橙色和绿色按钮切换真实原图与改图结果。
 2. 在 Iterlay 画板列表点击「导入画板」，打开 `field-starter.itb`。也可将 `.itb` 拖入工作台。导入后找到「FIELD · 便携音箱视觉探索」。如有同名画板，根据导入时间确认，勿在其他画板操作。
 3. 画板保留陶土橙原图、绿色编辑节点、户外图和海报。选择绿色节点可查看真正的橙色 v1 → 绿色 v2 版本链。橙色是原图，也是其余三张的参考；绿色是编辑变体。
-4. 打开设置 → Coding Agent，完成 CLI 和对应 Agent 的 Skill 安装。在项目终端中调用：Codex 输入 `$using-iterlay`；Claude Code 输入 `/using-iterlay`。手动启用入口后，按下方任务交付三张已有图。
+4. 打开设置 → Coding Agent，完成 CLI 和对应 Agent 的 Skill 安装。在项目终端中调用：Codex 输入 `$iterlay-cli`；Claude Code 输入 `/iterlay-cli`。手动启用入口后，按下方任务交付三张已有图。
 
 首次安装后的旧终端可能需要重开；也可使用设置中显示的 CLI 启动器路径。CLI 为建立本地连接可能启动 Iterlay。无需读取 App 设置文件或把 API Key 交给 Agent。
 

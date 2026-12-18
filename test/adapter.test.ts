@@ -953,6 +953,32 @@ describe("Sub2ApiImageProvider", () => {
     })).toBe(true);
   });
 
+  it("画板后台流式分析只返回文字，不传递提示词和生成操作", async () => {
+    const content = JSON.stringify({ message: "建议调整表情", fields: [{ label: "主体", value: "头像" }], actions: [{ type: "generate" }] });
+    const body = `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`;
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(body, { headers: { "content-type": "text/event-stream" } }));
+    const onFields = vi.fn();
+    const result = await collaborateSceneStreamWith(makeTransport(fetchMock), {
+      instruction: "继续创作", adviceOnly: true, workflowMode: "generate", referenceImages: [], currentFields: [], assistantSurface: "canvas-prompt"
+    }, vi.fn(), undefined, onFields);
+    expect(onFields).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ message: "建议调整表情", intent: "chat", fields: [] });
+  });
+
+  it("打开画板分析时不把继续创作误判为生成指令", async () => {
+    const candidate = { message: "可以调整表情", intent: "direct", fields: [], actions: [{ type: "generate" }] };
+    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({
+      choices: [{ message: { content: JSON.stringify(candidate) } }]
+    })));
+    const result = await collaborateSceneWith(makeTransport(fetchMock), {
+      instruction: "先判断用户更可能是在继续创作、调整现有内容、探索方向还是仅查看建议。",
+      adviceOnly: true, workflowMode: "generate", referenceImages: [], currentFields: [], assistantSurface: "canvas-prompt"
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ message: candidate.message, intent: "chat", fields: [] });
+  });
+
   it("repairs an explicit generation request that still has no executable prompt after review", async () => {
     const candidate = {
       message: "好的，我先为你生成一个通用头像版本。",

@@ -55,6 +55,7 @@ export interface AgentCreativeSession {
 }
 export interface AgentSessionTaskInput { sessionId: string; task: AgentSessionTask }
 export interface AgentHandoffInput extends Partial<CreateAgentSessionInput> {
+  agent?: "codex" | "claude-code";
   sessionId?: string;
   modificationRequestId?: string;
 }

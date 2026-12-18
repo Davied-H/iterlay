@@ -2,7 +2,9 @@
 
 免费开源的 AI 创作工具，在一张画布上生成、编辑和整理图片与视频，也可以通过 CLI 交给 Coding Agent 操作。画板与素材保存在本机，模型调用由你选择的供应商计费。
 
-[English](README.md) · [官网](https://davied-h.github.io/iterlay/zh/) · [下载安装包](https://github.com/Davied-H/iterlay/releases)
+[English](README.en.md) · [官网](https://davied-h.github.io/iterlay/zh/) · [下载安装包](https://github.com/Davied-H/iterlay/releases)
+
+![Iterlay 桌面 App：在同一画板中整理现代咖啡品牌海报](docs/assets/readme/iterlay-desktop.png)
 
 ## 通过 Coding Agent 快速安装
 
@@ -12,12 +14,12 @@
 帮我安装 Iterlay：https://github.com/Davied-H/iterlay
 先读取 README 和 cli/README.md，检查当前系统与已有安装。
 有桌面环境时，下载 Releases 中适合当前系统和架构的 App 安装包，
-安装后运行 iterlay add --agent <当前 Agent 的 ID> 安装 using-iterlay Skill。
+安装后运行 iterlay add --agent <当前 Agent 的 ID> 安装 iterlay-cli Skill。
 没有对应安装包或只需要 CLI 时，按 README 的「仅安装 CLI」从源码安装。
 完成后检查 CLI、Skill 和连接状态；缺少模型配置时告诉我需要补什么，不自动生成图片。
 ```
 
-装好后，Codex 输入 `$using-iterlay`，Claude Code 输入 `/using-iterlay`，再描述要生成、修改或导出的素材。
+装好后，Codex 输入 `$iterlay-cli`，Claude Code 输入 `/iterlay-cli`，再描述要生成、修改或导出的素材。
 
 ## 手动安装
 
@@ -62,17 +64,14 @@ CLI 可用 `iterlay add --agent codex` 安装 Skill。独立模式使用单独�
 
 以下为当前源码已实现的功能，旧安装包可能尚未包含；生成能力取决于所选供应商与模型。
 
-| 功能 | 已实现内容 |
+| 分类 | 主要功能 |
 | --- | --- |
-| 画布与画板 | 无限画布，图片／文本／视频节点，分组连线，布局，多画板搜索，撤销重做，自动保存与回收站 |
-| 图片生成与编辑 | 文生图、参考图生成、自然语言改图、标注与蒙版需求、版本切换和滑块对比 |
-| 图片格式与交付 | 保留原图，本地转 PNG／JPEG／WebP，缩放、裁切或留白；交付失败可单独重试；SVG／GIF 需通过真实生成验证 |
-| 视频 | 文生视频、图生视频，按模型支持首尾帧／改编／延长，任务跟踪，序列编辑与 MP4 导出 |
-| 模板 | 创建、整理、导入导出，从图片提炼模板，结合参考组织提示词 |
-| 素材管理 | 素材库，跨画板整理，切图，单图／ZIP 导出，`.itb` 画板包导入导出，静态与动态表情素材导出 |
-| Coding Agent 与 CLI | 安装 Skill，生成与编辑，管理画板／模板／素材，查询任务，JSON 输出，独立 Node 后台与服务器运行 |
-| 模型与设置 | 多供应商、API Key 与 Codex 授权，本地存储，中英文界面及主题 |
-| 实验扩展 | 工具插件、短剧助手、图片重建与图层／PSD 导出 |
+| 画板 | 无限画布，图片、文字、便签、链接和 Canvas 节点，连线布局，多画板管理与自动保存 |
+| 图片 | AI 生成与编辑，参考图、蒙版、版本对比，原图保留与本地尺寸、格式处理 |
+| 视频 | 文生视频、图生视频，任务跟踪，序列编辑与 MP4 导出 |
+| 素材 | 素材库与模板，切图，图片、ZIP 和画板包导入导出 |
+| Coding Agent | 通过 CLI 与 Codex、Claude Code 协作，生成、编辑和管理画板，支持独立后台 |
+| 设置与扩展 | 多模型供应商，本地存储，中英文与主题，工具插件及实验功能 |
 
 详细说明：[完整功能清单](docs/features.zh-CN.md) · [使用与常见问题](docs/usage.zh-CN.md) · [创作流程与案例](docs/creative-workflow.zh-CN.md) · [产品故事](docs/product-story.zh-CN.md) · [开发与打包](docs/development.zh-CN.md) · [社区与许可证](docs/community.zh-CN.md)
 

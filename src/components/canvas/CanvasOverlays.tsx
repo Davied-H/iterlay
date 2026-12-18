@@ -1,7 +1,8 @@
+import { CanvasNodeToolbar as NodeToolbar } from "./CanvasNodeToolbar";
 import { CanvasColorPicker } from "./CanvasColorPicker";
 import { useUiText } from "@/i18n";
 import { createContext, lazy, Suspense, useContext, useId } from "react";
-import { MiniMap, NodeToolbar, Position, ViewportPortal, type MiniMapNodeProps, type Node } from "@xyflow/react";
+import { MiniMap, Position, ViewportPortal, type MiniMapNodeProps, type Node } from "@xyflow/react";
 import type { AssetLibraryItem } from "@shared/types";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -124,7 +125,7 @@ export function CanvasSelectionToolbar(props: CanvasSelectionToolbarProps): Reac
       <div
         role="toolbar"
         aria-label={uiText("所选 {{ui:0}} 张图片的批量操作", [selectedNodes.length])}
-        className="flex select-none items-center gap-1 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none"
+        className="flex select-none items-center gap-1 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
         onPointerDown={(event) => event.stopPropagation()}
       >
         <span className="px-1.5 text-[11px] font-medium tabular-nums text-muted-foreground">{uiText("已选 ")}{selectedNodes.length} {uiText("张")}</span>

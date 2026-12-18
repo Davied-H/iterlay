@@ -269,6 +269,12 @@ export type SceneAssistantInteraction =
     };
 
 export interface CollaborateSceneRequest {
+  assistantMode?: import("../assistant-mode.js").AssistantMode;
+  /** 模式切换时递增，阻止恢复另一模式的外部执行上下文。 */
+  contextGeneration?: number;
+  /** 首页会话的执行 Agent；旧会话默认使用内置 Pi。 */
+  agentRuntime?: import("../creation-agent.js").CreationAgentId;
+  agentModel?: string;
   /** 新对话创作入口：先收集需求，再确认方案，最后执行媒体任务。 */
   creationWorkflow?: boolean;
   /** 宿主填充；渲染进程提供的值不采信。 */
@@ -295,6 +301,8 @@ export interface CollaborateSceneRequest {
   conversationId?: string;
   /** 自动上下文分析可关闭记录，避免在历史列表中产生不可见的伪会话。 */
   recordInHistory?: boolean;
+  /** 画板自动分析只展示文字建议，禁止调用工具或执行生成。 */
+  adviceOnly?: boolean;
   assistantSurface?: AssistantSurface;
   /** 对共享 surface 做确定性 Skill 路由，不允许模型自行选择基础场景。 */
   assistantScenario?: AssistantSkillScenario;

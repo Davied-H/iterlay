@@ -93,7 +93,7 @@ CLI 默认画板可在「设置 → Coding Agent → CLI 创作」中配置。`-
 
 ## 首次交付引导（2026-10-18）
 
-「开始使用」已从单条试用提示词扩展为三项可复制任务：检查准备情况、生成第一张图、导出示例素材。`AgentStarterGuide` 与官网 `/#/agents` 共用 `shared/agent-starter.ts`，支持 Codex 的 `$using-iterlay` 与 Claude Code 的 `/using-iterlay` 手动入口及中英文任务。完整任务默认折叠，保留返回画板检查、下载 FIELD 包及导入已下载画板的实际入口；引导沿用现有设置页字体、颜色和滚动面板。
+「开始使用」已从单条试用提示词扩展为三项可复制任务：检查准备情况、生成第一张图、导出示例素材。`AgentStarterGuide` 与官网 `/#/agents` 共用 `shared/agent-starter.ts`，支持 Codex 的 `$iterlay-cli` 与 Claude Code 的 `/iterlay-cli` 手动入口及中英文任务。完整任务默认折叠，保留返回画板检查、下载 FIELD 包及导入已下载画板的实际入口；引导沿用现有设置页字体、颜色和滚动面板。
 
 - 检查任务只读连接和配置元数据，不创建画板或调用模型；已保存 Provider 配置不等于远端健康，Skill 安装也不等于当前 Agent 会话已加载。
 - 新创作先说明 Provider/模型、只生成 1 张及费用，等待确认；沿用默认或指定画板与稳定请求 ID。生成成功而导出失败时复用原任务，不重复计费生成。

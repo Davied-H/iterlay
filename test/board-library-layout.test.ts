@@ -99,7 +99,7 @@ describe("BoardLibrary layout", () => {
       name: "测试画板",
       createdAt: "2026-08-07T08:00:00.000Z",
       updatedAt: "2026-08-07T08:00:00.000Z",
-      imageCount: 0
+      imageCount: 2
     };
 
     container = document.createElement("div");
@@ -128,6 +128,7 @@ describe("BoardLibrary layout", () => {
     const sortTrigger = container.querySelector('button[aria-label="画板排序：最近更新"]');
 
     expect(cardGrid).not.toBeNull();
+    expect(container.querySelector('[aria-label="画板筛选"]')).toBeNull();
     expect(firstCard?.hasAttribute("data-board-card-item")).toBe(true);
     expect(container.querySelector("[data-create-board-card]")).toBeNull();
     expect(cardModeButton?.getAttribute("aria-pressed")).toBe("true");

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 export const FUSION_CAPSULE_BLUR_DELAY = 200;
-export const FUSION_CAPSULE_DURATION = 220;
+export const FUSION_CAPSULE_DURATION = 340;
 export const FUSION_CAPSULE_SAFE_MARGIN = 24;
 
 const PORTAL_SELECTOR = '[role="dialog"], [role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]';

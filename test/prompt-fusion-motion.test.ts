@@ -2,6 +2,7 @@
 import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { FUSION_SHELL_EASING } from "../src/components/workbench/fusion-shell-motion";
 import { PromptFusionDock } from "../src/components/workbench/PromptFusionDock";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,7 +38,7 @@ async function fixture(reduced = false, autoCollapseToCapsule = false) {
     const height = this.classList.contains("prompt-fusion")
       ? visibleHeight ?? (this.dataset.fusionExpanded === "true" ? 560 : 150)
       : this.classList.contains("prompt-fusion-conversation") ? 410 : 150;
-    return new DOMRect(100, 900 - height, 560, height);
+    return new DOMRect(100, 900 - height, this.classList.contains("prompt-fusion") ? visibleWidth ?? 560 : 560, height);
   });
   function Harness() {
     const [open, setOpen] = useState(false);
@@ -117,18 +118,25 @@ describe("assistant dock motion", () => {
       });
       const closing = f.records.filter(record => record.target.classList.contains("prompt-fusion")).at(-1)!;
       expect(closing.frames).toMatchObject([{ width: "560px", height: "150px" }, { width: "140px", height: "36px" }]);
-      expect(closing.options).toMatchObject({ duration: 220, easing: "ease-out" });
+      expect(closing.options).toMatchObject({ duration: 340, easing: FUSION_SHELL_EASING });
       expect(composer.style.position).toBe("");
       expect(composer.style.width).toBe("");
+      const shell = f.container.querySelector<HTMLElement>(".prompt-fusion")!;
+      expect(shell.style.getPropertyValue("--fusion-content-width")).toBe("560px");
+      const contents = f.records.filter(record => record.target === composer);
+      expect(contents.at(-1)?.frames.at(-1)).toMatchObject({ opacity: 0, offset: 1 });
+      closing.animation.playState = "finished";
+      await act(async () => closing.animation.onfinish?.());
       await act(async () => f.container.querySelector<HTMLButtonElement>(".prompt-fusion-capsule-open")!.click());
       const opening = f.records.filter(record => record.target.classList.contains("prompt-fusion")).at(-1)!;
       expect(closing.animation.cancel).toHaveBeenCalled();
       expect(opening.frames).toMatchObject([{ width: "140px", height: "36px" }, { width: "560px", height: "150px" }]);
-      expect(opening.options).toMatchObject({ duration: 220 });
+      expect(opening.options).toMatchObject({ duration: 300 });
       expect(f.container.querySelector(".prompt-fusion")?.hasAttribute("data-fusion-sizing")).toBe(true);
       opening.animation.playState = "finished";
       await act(async () => opening.animation.onfinish?.());
       expect(f.container.querySelector(".prompt-fusion")?.hasAttribute("data-fusion-sizing")).toBe(false);
+      expect(shell.style.getPropertyValue("--fusion-content-width")).toBe("");
       expect(f.container.querySelector("textarea")).toBe(input);
       expect(input?.value).toBe("AI 草稿");
       expect(composer.style.position).toBe("");
@@ -141,6 +149,8 @@ describe("assistant dock motion", () => {
       const input = f.container.querySelector("textarea");
       await f.dock("right");
       const docking = f.records.filter(record => record.target.classList.contains("prompt-fusion")).at(-1)!;
+      docking.animation.playState = "finished";
+      await act(async () => docking.animation.onfinish?.());
       await f.dock(null);
       expect(docking.animation.cancel).toHaveBeenCalled();
       const floating = f.records.filter(record => record.target.classList.contains("prompt-fusion")).at(-1)!;

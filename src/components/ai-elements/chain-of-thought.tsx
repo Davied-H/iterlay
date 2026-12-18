@@ -3,19 +3,17 @@
 
 import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import { Badge } from "@/components/ui/badge";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import "./chain-of-thought.css";
 import { cn } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
 import { BrainIcon, ChevronDownIcon, DotIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { createContext, memo, useContext, useMemo } from "react";
+import { createContext, memo, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
 
 interface ChainOfThoughtContextValue {
   isOpen: boolean;
+  triggerId: string;
+  contentId: string;
   setIsOpen: (open: boolean) => void;
 }
 
@@ -54,14 +52,17 @@ export const ChainOfThought = memo(
       prop: open,
     });
 
+    const id = useId();
+    const triggerId = `thought-trigger-${id}`;
+    const contentId = `thought-content-${id}`;
     const chainOfThoughtContext = useMemo(
-      () => ({ isOpen, setIsOpen }),
-      [isOpen, setIsOpen]
+      () => ({ isOpen, setIsOpen, triggerId, contentId }),
+      [isOpen, setIsOpen, triggerId, contentId]
     );
 
     return (
       <ChainOfThoughtContext.Provider value={chainOfThoughtContext}>
-        <div className={cn("not-prose w-full space-y-4", className)} {...props}>
+        <div className={cn("not-prose w-full", className)} {...props}>
           {children}
         </div>
       </ChainOfThoughtContext.Provider>
@@ -69,41 +70,25 @@ export const ChainOfThought = memo(
   }
 );
 
-export type ChainOfThoughtHeaderProps = ComponentProps<
-  typeof CollapsibleTrigger
-> & { icon?: LucideIcon };
+export type ChainOfThoughtHeaderProps = ComponentProps<"button"> & { icon?: LucideIcon; leading?: ReactNode };
 
 export const ChainOfThoughtHeader = memo(
-  ({ className, children, icon: Icon = BrainIcon, ...props }: ChainOfThoughtHeaderProps) => {
-    const { isOpen, setIsOpen } = useChainOfThought();
-
-    return (
-      <Collapsible onOpenChange={setIsOpen} open={isOpen}>
-        <CollapsibleTrigger
-          className={cn(
-            "flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground",
-            className
-          )}
-          {...props}
-        >
-          <Icon className="size-4" />
-          <span className="flex-1 text-left">
-            {children ?? "Chain of Thought"}
-          </span>
-          <ChevronDownIcon
-            className={cn(
-              "size-4 transition-transform",
-              isOpen ? "rotate-180" : "rotate-0"
-            )}
-          />
-        </CollapsibleTrigger>
-      </Collapsible>
-    );
+  ({ className, children, leading, icon: Icon = BrainIcon, onClick, ...props }: ChainOfThoughtHeaderProps) => {
+    const { isOpen, setIsOpen, triggerId, contentId } = useChainOfThought();
+    return <button {...props} type="button" id={triggerId} aria-expanded={isOpen} aria-controls={contentId}
+      data-state={isOpen ? "open" : "closed"}
+      className={cn("flex w-full items-center gap-2 text-muted-foreground text-sm transition-colors hover:text-foreground", className)}
+      onClick={event => { onClick?.(event); if (!event.defaultPrevented) setIsOpen(!isOpen); }}>
+      {leading !== undefined ? leading : <Icon className="size-4" aria-hidden="true" />}
+      <span className="flex-1 text-left">{children ?? "Chain of Thought"}</span>
+      <ChevronDownIcon className="chain-of-thought-chevron size-4" aria-hidden="true" />
+    </button>;
   }
 );
 
 export type ChainOfThoughtStepProps = ComponentProps<"div"> & {
   icon?: LucideIcon;
+  leading?: ReactNode;
   label: ReactNode;
   description?: ReactNode;
   status?: "complete" | "active" | "pending";
@@ -119,6 +104,7 @@ export const ChainOfThoughtStep = memo(
   ({
     className,
     icon: Icon = DotIcon,
+    leading,
     label,
     description,
     status = "complete",
@@ -130,13 +116,12 @@ export const ChainOfThoughtStep = memo(
       className={cn(
         "flex gap-2 text-sm",
         stepStatusStyles[status],
-        "fade-in-0 slide-in-from-top-2 animate-in",
         className
       )}
       {...props}
     >
       <div className="relative mt-0.5">
-        <Icon className="size-4" />
+        {leading !== undefined ? leading : <Icon className="size-4" aria-hidden="true" />}
         <div className="absolute top-7 bottom-0 left-1/2 -mx-px w-px bg-border" />
       </div>
       <div className="flex-1 space-y-2 overflow-hidden">
@@ -175,28 +160,22 @@ export const ChainOfThoughtSearchResult = memo(
   )
 );
 
-export type ChainOfThoughtContentProps = ComponentProps<
-  typeof CollapsibleContent
->;
+export type ChainOfThoughtContentProps = ComponentProps<"div">;
 
+/** 只在首次打开时创建内容；后续折叠保留工具的 DOM 与展开状态。 */
 export const ChainOfThoughtContent = memo(
   ({ className, children, ...props }: ChainOfThoughtContentProps) => {
-    const { isOpen } = useChainOfThought();
-
-    return (
-      <Collapsible open={isOpen}>
-        <CollapsibleContent
-          className={cn(
-            "mt-2 space-y-3",
-            "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-popover-foreground outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
-            className
-          )}
-          {...props}
-        >
-          {children}
-        </CollapsibleContent>
-      </Collapsible>
-    );
+    const { isOpen, triggerId, contentId } = useChainOfThought();
+    const hasOpened = useRef(false);
+    useLayoutEffect(() => { if (isOpen) hasOpened.current = true; }, [isOpen]);
+    return <div id={contentId} role="region" aria-labelledby={triggerId} aria-hidden={!isOpen} inert={!isOpen}
+      className="chain-of-thought-reveal" data-chain-reveal="" data-open={isOpen}>
+      <div className="chain-of-thought-reveal__inner">
+        {isOpen || hasOpened.current ? <div className="chain-of-thought-reveal__spacing">
+          <div {...props} className={cn("chain-of-thought-body text-popover-foreground outline-none", className)}>{children}</div>
+        </div> : null}
+      </div>
+    </div>;
   }
 );
 

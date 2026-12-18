@@ -30,7 +30,7 @@ export async function handoffAgentSession(options: HandoffOptions): Promise<Agen
   const quote = platform === "win32" ? (value: string) => `'${value.replace(/'/gu, "''")}'` : quoteShellArgument;
   const prefix = [options.cliExecutable, options.cliScriptPath, "--user-data-path", options.userDataPath, "--no-launch"].map(quote).join(" ");
   const command = platform === "win32" ? `$env:ELECTRON_RUN_AS_NODE='1'; & ${prefix}` : `ELECTRON_RUN_AS_NODE=1 ${prefix}`;
-  const prompt = [options.agent === "codex" ? "$using-iterlay" : "/using-iterlay",
+  const prompt = [options.agent === "codex" ? "$iterlay-cli" : "/iterlay-cli",
     `继续 Iterlay 创作「${options.session.title}」。先读取固定上下文文件：${contextPath}`,
     `同一工作区 CLI 前缀：${command}`,
     `当前画板：${options.session.boardName}（${options.session.boardId}）。先读取此画板；未选图片时以画板为上下文，不擅自代选图片。`,

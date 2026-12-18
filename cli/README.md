@@ -58,7 +58,7 @@ iterlay tools list --json
 
 完整工作台操作使用 `iterlay call <operation> --input '<JSON>' --json`，操作与 schema 由 `tools list` 返回。
 
-`--reference`、`image edit --input` 和 `assets import --input` 按原始文件字节数校验：每个非空素材最多 20 MiB（20,971,520 字节）。Base64 编码后的数据使用独立的媒体校验，不占用提示词的 100,000 字符额度；CLI 会先导入原始素材，再把受管路径用于生成，不会自动压缩图片。超限错误会包含文件名、实际大小和上限；可压缩后重试，或先通过 App 导入，再用 `iterlay call` 传入受管路径。模型服务自身仍可能有更低的参考图限制。此修复需要更新 App 后台，仅更新 CLI 无法修复旧版 App 的导入校验。
+`--reference`、`image edit --input` 和 `assets import --input` 按原始文件字节数校验：每个非空素材最多 20 MiB（20,971,520 字节）。Base64 编码后的数据使用独立的媒体校验，不占用提示词的 100,000 字符额度；生成参考图和编辑输入会先按内容查找目标画板的现有图片，包括原图及历史版本；找到后直接使用受管路径，不上传文件、不新增节点。只有画板内没有该图片时才导入，并对并发的相同参考图去重；显式的 `assets import` 仍按用户要求导入素材。图片不会自动压缩。超限错误会包含文件名、实际大小和上限；可压缩后重试，或先通过 App 导入，再用 `iterlay call` 传入受管路径。模型服务自身仍可能有更低的参考图限制。此修复需要更新 App 后台，仅更新 CLI 无法修复旧版 App 的导入校验。
 
 ## 配置视频与旁白模型
 
@@ -94,7 +94,7 @@ fal / OpenRouter 视频可用 `--connection-provider <同类型图片服务ID>` 
 
 `iterlay guard descriptor` 可离线输出随包携带的 HOL Guard 命令描述；它不会安装 Guard 或改变 Agent 权限。生成/编辑、文件导出、配置安装与通用调用按影响分类，最终决策仍受 Guard 全局策略控制。参见 [说明](../docs/guard.md)。
 
-Coding Agent 在 App 的设置 → Coding Agent 中一键安装 `using-iterlay` Skill，或运行 `npx iterlay add --agent <id>`。支持 `codex`、`claude-code`、`workbuddy`、`cursor`、`windsurf`、`cline`、`roo-cline`、`gemini-cli` 和 `opencode`；省略 `--agent` 时自动安装到已检测到的 Agent。WorkBuddy 的安装位置为 `~/.workbuddy/skills/using-iterlay`。`using-iterlay` 仅供手动调用：Codex 使用 `$using-iterlay`，Claude Code 使用 `/using-iterlay`，其他支持 Skills 的 Agent 直接按其 Skill 调用语法使用。迁移会移除 Codex/Claude Code 原来的 Iterlay MCP 条目，保留其他服务。此版本不再提供 MCP server。
+Coding Agent 在 App 的设置 → Coding Agent 中一键安装 `iterlay-cli` Skill，或运行 `npx iterlay add --agent <id>`。支持 `codex`、`claude-code`、`workbuddy`、`cursor`、`windsurf`、`cline`、`roo-cline`、`gemini-cli` 和 `opencode`；省略 `--agent` 时自动安装到已检测到的 Agent。WorkBuddy 的安装位置为 `~/.workbuddy/skills/iterlay-cli`。`iterlay-cli` 仅供手动调用：Codex 使用 `$iterlay-cli`，Claude Code 使用 `/iterlay-cli`，其他支持 Skills 的 Agent 直接按其 Skill 调用语法使用。迁移会移除 Codex/Claude Code 原来的 Iterlay MCP 条目，保留其他服务。此版本不再提供 MCP server。
 
 指定 `--user-data-path` 或 `ITERLAY_USER_DATA_PATH` 时只连接指定工作区，不自动启动另一个工作区。生成默认等待，`--async` 提交即返回；结束等待不会取消远端任务。导出失败后可重试导出，不必重新生成。
 
@@ -163,3 +163,9 @@ iterlay image generate --template 'custom:返回的ID' --prompt "春季咖啡新
 ### App 与 Coding Agent 同时操作
 
 CLI 生成和画板变更默认增量同步，不自动切换画板、重置视口或清空输入；需要展示结果时才显式调用 `boards open`、`focus_nodes` 或 `fit_board_view`。一次生成/编辑只增加一个创作版本，原图与本地交付图作为同版本文件保留。建议为图片提交固定 `--request-id`，响应丢失后先查询任务，避免重复调用模型。
+
+### 让 Agent 批量交付项目素材
+
+在目标仓库运行 `iterlay project init --out src/assets --json`，用 `iterlay plan --input task.json --json` 离线保存计划。核对生成数量后用 `iterlay run --plan <planPath> --json` 执行，可能计费。通过 `iterlay inspect --run <runId> --json` 检查结果，再用 `iterlay export --run <runId> --json` 交付。
+
+任务文件示例为 `{"assets":[{"id":"hero","file":"hero.webp","prompt":"产品主视觉","size":"1600x900","fit":"contain"}]}`。也可用 assetPath 替代 prompt 复用已有受管图片。详见[项目素材指南](docs/agent-assets.zh-CN.md)。

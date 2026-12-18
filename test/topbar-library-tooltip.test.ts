@@ -117,16 +117,19 @@ describe("workspace top bar library tooltip", () => {
 
 });
 
- it.each(["Codex", "Claude Code"])("机器人直接在 %s 继续，不再展示旧菜单", async (agentName) => {
+ it.each([['Codex', 'codex'], ['Claude Code', 'claude-code']])("选择 %s 后才交接", async (name, agent) => {
     const onContinueInAgent = vi.fn();
     container = document.createElement("div"); document.body.append(container); root = createRoot(container);
-    await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), agentName, onContinueInAgent })));
-    const button = container.querySelector(`[aria-label="在 ${agentName} 继续"]`) as HTMLButtonElement;
+    await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), onContinueInAgent })));
+    const button = container.querySelector('[aria-label="在 Agent 中继续"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
-    await act(async () => button.click());
+    await act(async () => button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+    expect(onContinueInAgent).not.toHaveBeenCalled();
+    const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent?.trim() === name);
+    expect(item).toBeDefined();
+    await act(async () => item?.click());
     expect(onContinueInAgent).toHaveBeenCalledOnce();
-    expect(container.textContent).not.toContain("交接图片与继续创作");
-    expect(container.textContent).not.toContain("标注修改请求");
-    await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), agentName, onContinueInAgent, agentBusy: true })));
-    expect((container.querySelector(`[aria-label="在 ${agentName} 继续"]`) as HTMLButtonElement).disabled).toBe(true);
+    expect(onContinueInAgent).toHaveBeenCalledWith(agent);
+    await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), onContinueInAgent, agentBusy: true })));
+    expect((container.querySelector('[aria-label="在 Agent 中继续"]') as HTMLButtonElement).disabled).toBe(true);
  });

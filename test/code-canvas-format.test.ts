@@ -7,6 +7,10 @@ describe('Canvas code formatting', () => {
     expect(formatted).toContain('\n      <h1>Hello</h1>');
     expect(await formatCanvasCode(formatted, 'react')).toBe(formatted);
   });
+  it('formats imported TSX while preserving types', async () => {
+    const formatted = await formatCanvasCode('export default function App(){const n:number=1;return <h1>{n}</h1>}', 'react');
+    expect(formatted).toContain('const n: number = 1;');
+  });
   it('formats HTML with embedded JavaScript and CSS', async () => {
     const formatted = await formatCanvasCode('<style>body{color:red}</style><script>const x=1;console.log(x)</script><main><h1>Hello</h1></main>', 'html');
     expect(formatted).toContain('color: red;');

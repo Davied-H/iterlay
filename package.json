@@ -34,7 +34,7 @@
     "media-tools:verify": "node scripts/verify-packaged-ffmpeg.mjs",
     "package:verify": "node scripts/verify-package-size.mjs",
     "build:renderer": "pnpm plugins:build && tsc -p tsconfig.json && vite build",
-    "build:electron": "pnpm clean:electron && tsc -p electron/tsconfig.json && pnpm preload:build",
+    "build:electron": "pnpm clean:electron && tsc -p electron/tsconfig.json && node scripts/build-ade-sdk.mjs && pnpm preload:build",
     "preload:build": "node scripts/build-preload.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p electron/tsconfig.json --noEmit && tsc -p cli/tsconfig.json --noEmit && tsc -p website/tsconfig.json --noEmit",
     "check:all": "pnpm typecheck && pnpm lint && pnpm test && npm test --prefix website && pnpm build:renderer && pnpm build:electron && pnpm build:cli && pnpm build:website",
@@ -49,6 +49,8 @@
     "test:cli:standalone": "node scripts/cli-standalone-smoke.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@anthropic-ai/sdk": "^0.93.0",
     "@babel/standalone": "^8.0.8",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-html": "^6.4.12",
@@ -95,7 +97,7 @@
     "clsx": "^2.1.1",
     "concurrently": "^9.2.1",
     "cross-env": "^7.0.3",
-    "electron": "^42.7.1",
+    "electron": "^45.6.2",
     "electron-builder": "^26.0.12",
     "esbuild": "^0.25.12",
     "eslint": "^9.39.1",
@@ -151,7 +153,21 @@
       "!**/.v8-cache{,/**}",
       "!**/*.js.map",
       "!**/*.mjs.map",
-      "!**/*.cjs.map"
+      "!**/*.cjs.map",
+      "!**/node_modules/**/*.d.{ts,mts,cts}",
+      "!**/node_modules/@mistralai/mistralai/src/**",
+      "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**",
+      "!**/node_modules/zod/src/**",
+      "!**/node_modules/@anthropic-ai/sdk/src/**",
+      "!**/node_modules/werift/lib/polyfill/**",
+      "!**/node_modules/@earendil-works/pi-coding-agent/docs/images/**",
+      "!**/node_modules/undici/docs/**",
+      "!**/node_modules/openai/src/**",
+      "!**/node_modules/mediabunny/src/**",
+      "!**/node_modules/ag-psd/src/**",
+      "!**/node_modules/mediabunny/dist/bundles/mediabunny.min.*",
+      "!**/node_modules/mediabunny/dist/bundles/mediabunny.mjs",
+      "!**/node_modules/mediabunny/dist/bundles/mediabunny.cjs"
     ],
     "directories": {
       "output": "release"
@@ -205,6 +221,7 @@
       }
     ],
     "mac": {
+      "minimumSystemVersion": "13.0",
       "target": "dmg",
       "icon": "build/icon.icns",
       "electronLanguages": [
@@ -249,7 +266,8 @@
     "node-html-parser": "7.1.0",
     "thumbhash": "^0.1.1",
     "typebox": "1.1.24",
-    "werift": "0.29.3"
+    "werift": "0.29.3",
+    "zod": "^4.4.3"
   },
   "license": "MIT"
 }

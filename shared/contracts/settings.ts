@@ -112,8 +112,6 @@ export interface AppSettings {
   piAgentCustomSkillPaths?: string[];
   /** 用户追加到发现范围的扩展路径。 */
   piAgentCustomExtensionPaths?: string[];
-  /** 单次可见助手请求允许的最大 Agent 轮数。 */
-  piAgentMaxTurns?: number;
   /** 单次 Web 搜索默认允许返回的最大结果数。 */
   piAgentWebSearchMaxResults?: number;
   /** 屏幕截图访问由宿主授权，默认每次询问。 */

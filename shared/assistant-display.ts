@@ -9,8 +9,13 @@ export interface AssistantToolCall {
   id: string;
   name: string;
   status: "running" | "completed" | "error" | "cancelled";
+  startedAt?: number;
+  finishedAt?: number;
+  server?: string;
   input?: string;
   output?: string;
+  /** 宿主从真实工具回执提取，避免从被截断的展示日志推断产物。 */
+  boardArtifact?: { kind: "canvas" | "project"; boardId: string; nodeId?: string };
 }
 
 /** Display-only details: never forward these records as model instructions. */
@@ -48,11 +53,15 @@ export function sanitizeAssistantToolDetails(value: unknown): string {
 export function mergeAssistantToolCall(calls: AssistantToolCall[] = [], update: AssistantToolCall): AssistantToolCall[] {
   const existing = calls.find((call) => call.id === update.id);
   if (existing && existing.status !== "running" && update.status === "running") return calls;
+  const now = Date.now();
+  update = { ...update,
+    ...(existing?.startedAt ? { startedAt: existing.startedAt } : update.startedAt ? {} : update.status === "running" ? { startedAt: now } : {}),
+    ...(update.status !== "running" ? { finishedAt: existing?.finishedAt ?? update.finishedAt ?? now } : {}) };
   return existing
     ? calls.map((call) => call.id === update.id ? { ...call, ...update } : call)
     : [...calls, update].slice(-100);
 }
 
 export function settleAssistantToolCalls(calls: AssistantToolCall[] | undefined, status: "cancelled" | "error"): AssistantToolCall[] | undefined {
-  return calls?.map((call) => call.status === "running" ? { ...call, status } : call);
+  return calls?.map((call) => call.status === "running" ? { ...call, status, finishedAt: Date.now() } : call);
 }

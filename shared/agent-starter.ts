@@ -28,7 +28,7 @@ export function buildAgentStarterPrompt(
   mode: AgentStarterMode
 ): string {
   const agentName = agent === "codex" ? "Codex" : "Claude Code";
-  const invocation = agent === "codex" ? "$using-iterlay" : "/using-iterlay";
+  const invocation = agent === "codex" ? "$iterlay-cli" : "/iterlay-cli";
   const providerInstruction = language === "zh"
     ? mode === "deliver" ? "导出已有素材不需要图片服务或模型授权；即使未配置 Provider，也继续导出。" : "没有可用图片服务时，引导我去模型设置。"
     : mode === "deliver" ? "Exporting existing assets needs no image provider or model authorization; continue even if no provider is configured." : "If no image provider is configured, guide me to model settings.";

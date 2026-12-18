@@ -5,7 +5,7 @@
  * Never reads the installed App's data, provider configuration or credentials.
  */
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, copyFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
@@ -134,7 +134,7 @@ try {
   await writeFile(path.join(publicDir, "prompts.json"), `${JSON.stringify(prompts, null, 2)}\n`);
   await mkdir(path.join(publicDir, "site/assets"), { recursive: true });
   for (const asset of sourcePrompts.assets) {
-    await copyFile(path.join(root, "docs/assets/readme/examples", asset.file), path.join(publicDir, "site/assets", asset.file));
+    await readFile(path.join(publicDir, "site/assets", asset.file));
   }
   for (const [source, destination] of [["docs/agent-starter.md", "README.zh-CN.md"], ["docs/agent-starter.en.md", "README.md"]]) {
     const readme = (await readFile(path.join(root, source), "utf8"))

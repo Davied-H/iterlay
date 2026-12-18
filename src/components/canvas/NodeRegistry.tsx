@@ -282,7 +282,7 @@ const unknownNodeDefinition: CanvasNodeDefinition = {
 };
 
 const definitions = new Map<string, CanvasNodeDefinition>([
-  ["codeCanvasNode", { type: "codeCanvasNode", renderer: CodeCanvasNode, defaultWidth: 680, minWidth: 680, defaultHeight: 500, defaultData: {}, minimapColor: "#64748b", resource: () => null, accepts: [], ports: [], getResource: () => null }],
+  ["codeCanvasNode", { type: "codeCanvasNode", renderer: CodeCanvasNode, defaultWidth: 680, minWidth: 360, defaultHeight: 500, defaultData: {}, minimapColor: "#64748b", resource: () => null, accepts: [], ports: [], getResource: () => null }],
   [imageNodeDefinition.type, imageNodeDefinition],
   [textNodeDefinition.type, textNodeDefinition],
   ["noteNode", { ...textNodeDefinition, type: "noteNode", defaultWidth: 320, minWidth: 200, defaultHeight: 220, defaultData: { text: "", title: "便签", presentation: "note" }, minimapColor: "#d8c580" }],

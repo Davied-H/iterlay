@@ -7,3 +7,4 @@ await build({ ...common, entryPoints: ["src/server.ts"], outfile: "dist/server.j
 
 await mkdir("docs", { recursive: true });
 await cp("../docs/cli-standalone.md", "docs/cli-standalone.md");
+await cp("../docs/agent-assets.zh-CN.md", "docs/agent-assets.zh-CN.md");

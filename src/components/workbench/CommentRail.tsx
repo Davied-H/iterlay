@@ -1,11 +1,12 @@
 import { useUiText } from "@/i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { Images, Loader2, Sparkles, Trash2, X } from "lucide-react";
+import { Download, Images, Loader2, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import type { CommentAgentHandoffResult } from "@shared/agent-integration";
 import { getWorkbenchErrorMessage } from "@/lib/image-workbench-api";
 import type { AssetComment } from "@shared/types";
+import { MAX_COMMENT_TRANSFER_BYTES, type CommentImportResult } from "@shared/comment-transfer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { railMotion } from "@/components/workbench/HistoryRail";
@@ -18,6 +19,8 @@ interface CommentRailProps {
   thumbFor: (imagePath: string) => string | undefined;
   onFocusImage: (imagePath: string) => void;
   onDeleteComment: (id: string) => void;
+  onExportComments?: () => Promise<void>;
+  onImportComments?: (data: ArrayBuffer) => Promise<CommentImportResult>;
   onHandoffToAgent?: () => Promise<CommentAgentHandoffResult>;
   onClose: () => void;
 }
@@ -28,11 +31,29 @@ export function CommentRail({
   thumbFor,
   onFocusImage,
   onDeleteComment,
+  onExportComments,
+  onImportComments,
   onHandoffToAgent,
   onClose
 }: CommentRailProps): React.ReactElement {
   const uiText = useUiText();
   const [handingOff, setHandingOff] = useState(false);
+  const [transferring, setTransferring] = useState(false);
+  const importInput = useRef<HTMLInputElement>(null);
+
+  async function transfer(file?: File): Promise<void> {
+    if (transferring) return;
+    setTransferring(true);
+    try {
+      if (file && onImportComments) {
+        if (file.size > MAX_COMMENT_TRANSFER_BYTES) throw new Error(uiText("评论文件不能超过 10 MiB。"));
+        const result = await onImportComments(await file.arrayBuffer());
+        toast.success(uiText("评论已导入"), { description: uiText("导入 {imported} 条，重复 {duplicates} 条，未匹配 {unmatched} 条")
+          .replace("{imported}", String(result.imported)).replace("{duplicates}", String(result.duplicates)).replace("{unmatched}", String(result.unmatched)) });
+      } else if (!file) await onExportComments?.();
+    } catch (error) { toast.error(getWorkbenchErrorMessage(error, uiText("评论文件处理失败，请重试。"))); }
+    finally { setTransferring(false); if (importInput.current) importInput.current.value = ""; }
+  }
 
   async function handoff(): Promise<void> {
     if (!onHandoffToAgent || handingOff) return;
@@ -62,6 +83,19 @@ export function CommentRail({
           <X className="h-4 w-4" />
         </Button>
       </header>
+
+      {onExportComments || onImportComments ? <div className="flex shrink-0 items-center gap-1 px-3 pb-2">
+        {onImportComments ? <>
+          <input ref={importInput} type="file" accept=".json,application/json" className="sr-only" tabIndex={-1}
+            aria-label={uiText("选择评论文件")} onChange={event => { const file = event.target.files?.[0]; if (file) void transfer(file); }} />
+          <Button type="button" variant="ghost" size="sm" disabled={transferring} onClick={() => importInput.current?.click()}>
+            <Upload className="size-3.5" aria-hidden="true" />{uiText("导入评论")}
+          </Button>
+        </> : null}
+        {onExportComments ? <Button type="button" variant="ghost" size="sm" disabled={transferring || comments.length === 0} onClick={() => void transfer()}>
+          <Download className="size-3.5" aria-hidden="true" />{uiText("导出评论")}
+        </Button> : null}
+      </div> : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="flex flex-col gap-2 p-3">

@@ -654,13 +654,48 @@
 }
 
 /* The model and send controls form the quiet, right-aligned composer action group. */
+.create-chat-mode {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--chat-secondary);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.create-chat-mode > svg { flex: none; }
+.create-chat-mode:disabled { opacity: .45; cursor: default; }
+.create-chat-mode-option { display: inline-flex; align-items: center; gap: 8px; }
+.create-chat-mode-option > svg { flex: none; }
+.create-chat-mode-menu { min-width: 144px; }
+@media (prefers-reduced-motion: reduce) { .create-chat-mode { transition: none; } }
+.create-chat-mode:hover:not(:disabled),
+.create-chat-mode[data-state="open"] {
+  background: var(--chat-subtle);
+  color: var(--chat-ink);
+}
+.create-chat-agent-actions {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
 .create-chat-model {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   height: 32px;
-  max-width: min(220px, calc(100% - 52px));
-  margin-left: auto;
+  min-width: 0;
+  max-width: 220px;
   padding: 0 8px;
   border: 0;
   border-radius: 7px;

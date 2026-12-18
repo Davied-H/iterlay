@@ -32,25 +32,44 @@ describe("covered workspace interactions", () => {
     } finally { await act(async () => root.unmount()); container.remove(); }
   });
 
-  it("shows the creation model button and applies the selected image provider/model", async () => {
+  it.each(["你好", "做一个视频"])("对话入口为文本模型，并把所选模型用于请求：%s", async instruction => {
     const container = document.createElement("div"); document.body.append(container);
     const root = createRoot(container);
-    const select = vi.fn();
+    const interpret = vi.fn().mockResolvedValue({ message: "已收到", intent: "chat", fields: [] });
     try {
       await act(async () => root.render(createElement(CreationAssistantPage, {
-        boards: [], imageProviders: [{ id: "image", name: "Image service", type: "openai-compatible", model: "model-a", models: ["model-a", "model-b"],
+        boards: [], imageProviders: [{ id: "image", name: "Image service", type: "openai-compatible", model: "image-model",
           apiMode: "images", baseUrl: "http://localhost", generationEndpoint: "/images/generations", supportsReferenceImages: true }],
-        activeImageProviderId: "image", activeImageModel: "model-a", onSelectImageModel: select,
-        onInterpret: vi.fn(), onCreate: vi.fn(), onOpenBoard: vi.fn(), onOpenSettings: vi.fn()
+        activeImageProviderId: "image", activeImageModel: "image-model",
+        textProviders: [
+          { id: "text-a", name: "Text service A", type: "openai-compatible", model: "text-model-a", baseUrl: "http://localhost" },
+          { id: "text-b", name: "Text service B", type: "openai-compatible", model: "text-model-b", baseUrl: "http://localhost" }
+        ], activeTextProviderId: "text-a",
+        onInterpret: interpret, onCreate: vi.fn(), onOpenBoard: vi.fn(), onOpenSettings: vi.fn()
       })));
-      const button = container.querySelector<HTMLButtonElement>('[aria-label="选择图片模型"]')!;
-      expect(button.textContent).toContain("model-a");
-      expect(button.closest(".create-chat-composer-toolbar")).not.toBeNull();
-      await act(async () => { button.focus(); button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
-      const option = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((item) => item.textContent === "model-b");
+      const textarea = container.querySelector<HTMLTextAreaElement>("#create-chat-input")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(textarea, instruction);
+        textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const button = container.querySelector<HTMLButtonElement>('[aria-label="选择 Agent 和模型"]');
+      expect(button).not.toBeNull();
+      expect(button!.textContent).toContain("text-model-a");
+      expect(button!.closest(".create-chat-composer-toolbar")).not.toBeNull();
+      await act(async () => { button!.focus(); button!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
+      const pi = [...document.querySelectorAll<HTMLElement>('[role="menuitem"][aria-haspopup="menu"]')].find(item => item.textContent?.includes("Pi Agent"))!;
+      await act(async () => pi.click());
+      const options = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      const option = options.find(item => item.textContent?.includes("text-model-b"));
       expect(option).toBeDefined();
+      expect(options.some(item => item.textContent?.includes("image-model"))).toBe(false);
       await act(async () => option!.click());
-      expect(select).toHaveBeenCalledWith("image", "model-b");
-    } finally { await act(async () => root.unmount()); container.remove(); }
+      expect(button!.textContent).toContain("text-model-b");
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="发送给 Pi Agent"]')!.click());
+      expect(interpret).toHaveBeenCalledOnce();
+      expect(interpret.mock.calls[0][0]).toMatchObject({ textProviderId: "text-b" });
+      expect(interpret.mock.calls[0][0].currentFields).toContainEqual({ label: "图片模型", value: "image-model" });
+    } finally { await act(async () => root.unmount()); container.remove(); window.localStorage.removeItem("iterlay:creation:active"); }
   });
+
 });

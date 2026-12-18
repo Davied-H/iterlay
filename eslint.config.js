@@ -51,5 +51,14 @@ export default [
       ...reactHooks.configs.recommended.rules,
       "no-undef": "off"
     }
+  },
+  {
+    files: ["src/components/workbench/settings/**/*.tsx", "src/components/workbench/ProviderSettingsDialog.tsx"],
+    rules: {
+      "no-restricted-syntax": ["error", {
+        selector: "JSXOpeningElement[name.name='select']",
+        message: "设置页请使用 NativeSelect 或统一 Select 组件，确保箭头距边框留白并为文字预留空间。"
+      }]
+    }
   }
 ];

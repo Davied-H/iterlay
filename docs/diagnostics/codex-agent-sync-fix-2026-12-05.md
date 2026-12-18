@@ -34,7 +34,7 @@
 - 生产构建：renderer、Electron/preload和CLI均通过。CanvasBoard静态入口528.2kB gzip，未放宽预算。
 - 本机隔离开发环境，以与Codex相同的已安装CLI连接真实App开发后端，使用agent-browser验证5项交互：后台建板、生成期间保留输入/视口、并发任务、桌面和Codex同时生成且拖动不中断、本地撤销保留Agent结果。
 - 联调使用本地固定图片服务，**5次模拟请求，真实模型调用0次**。测试浏览器与本次隔离开发服务已退出；测试画板与证据保存在隔离目录。
-- [联调原始结果](../../output/agent-sync-20261205/result.json) · [联调截图](../../output/agent-sync-20261205/concurrent-generation.png)
+- 联调原始结果与截图已于 2026-12-08 按用户要求清理；以上为当时的验证记录。
 
 ## 可复查的命令
 

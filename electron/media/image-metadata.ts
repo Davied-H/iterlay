@@ -37,7 +37,7 @@ export function imageDimensionsFromHeader(bytes: Buffer): ImageDimensions | null
   if (!width && /<svg(?:\s|>)/u.test(bytes.toString("utf8", 0, 4096))) {
     const tag = /<svg\s([^>]+)>/u.exec(bytes.toString("utf8", 0, 256 * 1024));
     const attributes: Record<string, string> = {};
-    for (const match of tag?.[1].matchAll(/(width|height|viewBox)\s*=\s*["']([^"']+)["']/gu) ?? []) attributes[match[1]] = match[2];
+    for (const match of tag?.[1].matchAll(/(?:^|\s)(width|height|viewBox)\s*=\s*["']([^"']+)["']/gu) ?? []) attributes[match[1]] = match[2];
     return svgDimensions(attributes);
   }
   return width > 0 && height > 0 && width <= 100_000 && height <= 100_000 ? { width, height } : null;

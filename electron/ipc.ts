@@ -1,3 +1,8 @@
+import { LinkBrowserService } from "./link-browser.js";
+import { writeClipboardImage } from "./clipboard-image.js";
+import { AdeService } from "./agents/ade-service.js";
+import { PI_AGENT_DEFAULT_ITERLAY_TOOLS } from "../shared/contracts/assistant.js";
+import { collaboratePlainStreamWith } from "./providers/plain-assistant.js";
 import { verifyProviderOutput } from "./application/provider-output-verification.js";
 import { showGenerationCompletedNotification } from "./system-notification.js";
 import { readImageDimensions } from "./media/image-metadata.js";
@@ -12,6 +17,7 @@ import { normalizeTemplateExtractionScenario, normalizeMemoryQueryValue } from "
 export { validateSceneCollaborationRequest } from "./application/assistant-request.js";
 import { createAssetMaintenance } from "./application/asset-maintenance.js";
 import { importBoardBuffer } from "./application/board-import.js";
+import { buildCommentTransfer, importCommentTransfer, parseCommentTransfer } from "./application/comment-transfer.js";
 import { ONLINE_SHARING_AVAILABLE } from "../shared/sharing-availability.js";
 import { SharingIdentity } from "./sharing-identity.js";
 import { readEncryptedShareImport } from "./encrypted-share-import.js";
@@ -37,7 +43,6 @@ import { encodePsdInWorker } from "./media/psd-worker-client.js";
 import {
   app,
   BrowserWindow,
-  clipboard,
   dialog,
   ipcMain,
   nativeImage,
@@ -115,6 +120,7 @@ import {
 import { videoProviderModelOptionFromCapability } from "../shared/video-provider-models.js";
 import { applyAppIcon, createCustomAppIcon, normalizeAppIcon } from "./app-icon.js";
 import { buildAssetArchive, buildNamedArchive, type AssetArchiveItem, type NamedArchiveItem } from "./asset-archive.js";
+import { checkSitePreview } from "./site-preview-check.js";
 import { SiteIconCache } from "./site-icon-cache.js";
 import { registerAssetIoIpc } from "./asset-io-ipc.js";
 import { resolveAssetFileCreatedAt, sortAssetsNewestFirst } from "./asset-library-order.js";
@@ -325,7 +331,15 @@ export function registerIpc({
   arkProvider,
   managerApiBaseUrl
 }: IpcDependencies): () => void {
+  const linkBrowser = new LinkBrowserService({ workbenchOrigin: process.env.VITE_DEV_SERVER_URL ? new URL(process.env.VITE_DEV_SERVER_URL).origin : undefined });
+  const closeLinkBrowsers = () => linkBrowser.dispose();
+  app.once("before-quit", closeLinkBrowsers);
+  ipcMain.handle("links:browser:create", (event, url: unknown, size: unknown) => linkBrowser.create(event.sender, url, size));
+  ipcMain.handle("links:browser:frame", (event, id: unknown, sequence: unknown, size: unknown, active: unknown) => linkBrowser.frame(event.sender.id, id, sequence, size, active));
+  ipcMain.handle("links:browser:input", (event, id: unknown, input: unknown) => linkBrowser.input(event.sender.id, id, input));
+  ipcMain.handle("links:browser:close", (event, id: unknown) => linkBrowser.close(event.sender.id, id));
   const siteIcons = new SiteIconCache(path.join(app.getPath("userData"), "cache", "site-icons"));
+  ipcMain.handle("links:preview-check", (_event, url: unknown, parentOrigin: unknown) => checkSitePreview(url, parentOrigin));
   ipcMain.handle("links:icon", (_event, url: unknown) => siteIcons.get(url));
   const modifications = registerModificationRequestIpc(boards,assets,history);
   const agentWorkflow = registerAgentWorkflowCommands(path.join(app.getPath("userData"), "workspace"), boards, assets,
@@ -430,6 +444,7 @@ export function registerIpc({
     request: CollaborateSceneRequest,
     textProvider: TextProviderConfig
   ): Promise<boolean> => {
+    if (request.adviceOnly) return false;
     if (!settings.getSettings().assistantAgentModeEnabled && request.agentMode !== true) return false;
     if (!request.assistantSurface) return false;
 
@@ -657,7 +672,10 @@ export function registerIpc({
         signal
       });
     }
-    return createIterlayAgentTools(app.getPath("userData"), { boardId, preserveView: request.creationWorkflow === true,
+    const currentSettings = settings.getSettings();
+    const imageProvider = currentSettings.providers.find(provider => provider.id === currentSettings.activeProviderId);
+    return createIterlayAgentTools(app.getPath("userData"), { boardId,
+      ...(request.creationWorkflow && imageProvider ? { imageSelection: { providerId: imageProvider.id, model: imageProvider.model } } : {}), preserveView: request.creationWorkflow === true,
       referenceImagePaths: request.referenceImages.flatMap((reference) => reference.imagePath ? [reference.imagePath] : []),
       referenceNodeIds: request.referenceImages.flatMap((reference) => reference.sourceNodeId ? [reference.sourceNodeId] : []) });
   };
@@ -1009,7 +1027,12 @@ export function registerIpc({
     await shell.openExternal(await inspirationClient.urlFor(sourceId));
   });
   const integrationHome = app.isPackaged ? app.getPath("home") : path.join(app.getPath("userData"), "agent-home");
-  const bundledSkillPath = app.isPackaged ? path.join(process.resourcesPath, "skills", "using-iterlay") : path.join(app.getAppPath(), "resources", "skills", "using-iterlay");
+  const ade = new AdeService(app.getPath("userData"), integrationHome);
+  const closeAde = () => ade.dispose();
+  app.once("before-quit", closeAde);
+  ipcMain.handle("creation:agents:list", () => ade.status());
+  ipcMain.handle("creation:agents:models", (_event, agent) => ade.models(agent));
+  const bundledSkillPath = app.isPackaged ? path.join(process.resourcesPath, "skills", "iterlay-cli") : path.join(app.getAppPath(), "resources", "skills", "iterlay-cli");
   const cliOptions = { homeDir: integrationHome, selfTest: true, userDataPath: app.isPackaged ? undefined : app.getPath("userData"), executable: process.execPath, scriptPath: app.isPackaged ? path.join(process.resourcesPath, "cli", "dist", "main.js") : path.join(app.getAppPath(), "cli", "dist", "main.js") };
   let cliError: string | undefined;
   const installAppCli = async () => { const result = await installCli(cliOptions); cliError = result.error; return result; };
@@ -1020,6 +1043,7 @@ export function registerIpc({
   ipcMain.handle("agent:status", async () => { await installation; await skillSync; return readAgentStatus(); });
   ipcMain.handle("agent-workflow:handoff", async (_event, input: AgentHandoffInput) => {
     if (!input || typeof input !== "object") throw new Error("请先选择要交接的图片或创作记录。");
+    if (input.agent !== undefined && input.agent !== "codex" && input.agent !== "claude-code") throw new Error("不支持此 Agent，请重新选择。");
     const modification = input.modificationRequestId ? await modifications.get(input.modificationRequestId) : undefined;
     if (modification && modification.status !== "ready") throw new Error("请先补充修改要求，或继续已有接手任务。");
     const session = input.sessionId ? await agentWorkflow.get(input.sessionId) : await agentWorkflow.create(modification ? {
@@ -1029,7 +1053,7 @@ export function registerIpc({
     } : { boardId: input.boardId ?? "", nodeIds: input.nodeIds, sources: input.sources, instruction: input.instruction, title: input.title });
     if (modification && (session.boardId !== modification.boardId || !session.sources.some(source => source.nodeId === modification.nodeId && source.sourcePath === modification.sourcePath && source.sourceVersionId === modification.sourceVersionId))) throw new Error("创作记录与修改请求的固定源不一致。");
     for (const window of BrowserWindow.getAllWindows()) if (!window.isDestroyed()) window.webContents.send("workbench:event", { type: "agent-session-updated", boardId: session.boardId, sessionId: session.id });
-    const agent = settings.getSettings().defaultCodingAgent === "claude-code" ? "claude-code" : "codex";
+    const agent = input.agent ?? (settings.getSettings().defaultCodingAgent === "claude-code" ? "claude-code" : "codex");
     const claudeExecutable = agent === "claude-code"
       ? (await getAgentIntegrationStatus(integrationHome)).clients.find(client => client.id === agent)?.executablePath : undefined;
     return handoffAgentSession({ session, modification, resume: Boolean(input.sessionId), agent, claudeExecutable, userDataPath: app.getPath("userData"),
@@ -1171,17 +1195,7 @@ export function registerIpc({
   ipcMain.handle("notification:test", () => showTestSystemNotification());
   ipcMain.handle("notification:openSettings", () => openSystemNotificationSettings());
 
-  ipcMain.handle("clipboard:writeImage", (_event, request: WriteClipboardImageRequest) => {
-    if (request?.mimeType !== "image/gif" || !(request.bytes instanceof ArrayBuffer)) {
-      throw new Error("剪贴板图片格式无效。");
-    }
-    const bytes = Buffer.from(request.bytes);
-    if (bytes.byteLength < 6 || !bytes.subarray(0, 6).toString("ascii").startsWith("GIF8")) {
-      throw new Error("剪贴板图片不是有效的 GIF 文件。");
-    }
-    clipboard.writeBuffer("image/gif", bytes);
-    return { ok: true };
-  });
+  ipcMain.handle("clipboard:writeImage", (_event, request: WriteClipboardImageRequest) => writeClipboardImage(request));
 
   ipcMain.handle("memory:getStats", async () => memories.getStats());
   ipcMain.handle("memory:list", async () => memories.listMemories());
@@ -1690,6 +1704,8 @@ export function registerIpc({
     async (_event, req: CollaborateSceneRequest): Promise<CollaborateSceneResult> => {
       try {
         const preparedRequest = await prepareSceneCollaborationRequest(req);
+        if (preparedRequest.agentRuntime && preparedRequest.agentRuntime !== "pi") throw new Error("请在助手聊天中使用外部 Agent 的流式会话。");
+        if (preparedRequest.assistantMode === "normal") return collaboratePlainStreamWith(getTextTransport(resolveTextProvider(preparedRequest.textProviderId, "generate")), preparedRequest, () => undefined);
         const textProvider = resolveTextProvider(preparedRequest.textProviderId, "generate");
         const useAgent = await resolveAssistantAgentMode(preparedRequest, textProvider);
         const agentTools = useAgent
@@ -1759,7 +1775,6 @@ export function registerIpc({
 
       try {
         const preparedRequest = await prepareSceneCollaborationRequest(payload.request);
-        const textProvider = resolveTextProvider(preparedRequest.textProviderId, "generate");
         const onDelta = (delta: string): void => {
           if (!controller.signal.aborted && delta) {
             sendSceneCollaborationEvent(sender, { requestId, type: "delta", delta });
@@ -1787,7 +1802,13 @@ export function registerIpc({
             action: "submit" | "dismiss";
             values?: Record<string, string | string[]>;
           }>((resolve, reject) => {
-            active.pendingInteractions.set(interactionId, { resolve, reject });
+            const cleanup = (): void => { controller.signal.removeEventListener("abort", cancelled); active.pendingInteractions.delete(interactionId); };
+            const cancelled = (): void => { cleanup(); reject(new ProviderError("INTERACTION_CANCELLED", "助手交互已取消。")); };
+            controller.signal.addEventListener("abort", cancelled, { once: true });
+            active.pendingInteractions.set(interactionId, {
+              resolve: response => { cleanup(); resolve(response); },
+              reject: error => { cleanup(); reject(error); }
+            });
             sendSceneCollaborationEvent(sender, {
               requestId,
               type: "interaction",
@@ -1796,6 +1817,34 @@ export function registerIpc({
             });
           });
         };
+        if (preparedRequest.agentRuntime && preparedRequest.agentRuntime !== "pi") {
+          const existing = (await assistantConversations.listCreationSessions()).find(session => session.id === preparedRequest.conversationId);
+          if (existing?.messages.some(message => message.role === "user") && (existing.agentRuntime ?? "pi") !== preparedRequest.agentRuntime) {
+            throw new Error("此聊天已绑定其他 Agent，请新建聊天后切换。");
+          }
+          const allowedTools = new Set<string>(settings.getSettings().piAgentIterlayTools ?? PI_AGENT_DEFAULT_ITERLAY_TOOLS);
+          const result = await ade.run(preparedRequest, {
+            signal: controller.signal, tools: preparedRequest.assistantMode === "normal" ? [] : createAssistantAgentTools(preparedRequest, requestId, controller.signal).filter(tool => allowedTools.has(tool.name)),
+            onDelta, onReasoningSummary, onActivity: presentActivity, interact: presentInteraction,
+            onTool: tool => {
+              if (controller.signal.aborted) return;
+              toolCalls = mergeAssistantToolCall(toolCalls, tool);
+              sendSceneCollaborationEvent(sender, { requestId, type: "tool", tool: toolCalls.find(call => call.id === tool.id)! });
+              if (tool.status === "running") presentActivity(activityForTool(tool.name) ?? "Agent 正在执行…");
+            }
+          });
+          if (!controller.signal.aborted) {
+            await recordAssistantResult(preparedRequest, result, toolCalls);
+            sendSceneCollaborationEvent(sender, { requestId, type: "result", result });
+          }
+          return;
+        }
+        const textProvider = resolveTextProvider(preparedRequest.textProviderId, "generate");
+        if (preparedRequest.assistantMode === "normal") {
+          const result = await collaboratePlainStreamWith(getTextTransport(textProvider), preparedRequest, onDelta, controller.signal, onReasoningSummary);
+          if (!controller.signal.aborted) sendSceneCollaborationEvent(sender, { requestId, type: "result", result });
+          return;
+        }
         const useAgent = await resolveAssistantAgentMode(preparedRequest, textProvider);
         const agentResourceOptions = useAgent
           ? await getAssistantAgentResourceOptions(preparedRequest, {
@@ -1805,7 +1854,7 @@ export function registerIpc({
               presentTool: (tool) => {
                 if (controller.signal.aborted) return;
                 toolCalls = mergeAssistantToolCall(toolCalls, tool);
-                sendSceneCollaborationEvent(sender, { requestId, type: "tool", tool });
+                sendSceneCollaborationEvent(sender, { requestId, type: "tool", tool: toolCalls.find(call => call.id === tool.id)! });
                 if (tool.status === "running") {
                   const label = activityForTool(tool.name);
                   if (label) presentActivity(label);
@@ -2369,6 +2418,29 @@ export function registerIpc({
 
   ipcMain.handle("comments:list", async () => comments.list());
 
+  ipcMain.handle("comments:export", async (_event, boardId: string) => {
+    const board = await boards.getBoard(boardId);
+    if (!board) throw new Error("画板不存在。");
+    const document = await buildCommentTransfer(board, await comments.list());
+    if (document.comments.length === 0) throw new Error("当前画板还没有可导出的评论。");
+    const data = Buffer.from(JSON.stringify(document, null, 2), "utf8");
+    parseCommentTransfer(data);
+    const result = await dialog.showSaveDialog({
+      // eslint-disable-next-line no-control-regex -- 导出文件名需要过滤系统禁止的控制字符。
+      defaultPath: `${board.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")}.comments.json`,
+      filters: [{ name: "Iterlay 评论", extensions: ["json"] }]
+    });
+    if (result.canceled || !result.filePath) return { ok: false };
+    await writeFile(result.filePath, data);
+    return { ok: true, path: result.filePath };
+  });
+
+  ipcMain.handle("comments:importData", async (_event, boardId: string, data: ArrayBuffer) => {
+    const board = await boards.getBoard(boardId);
+    if (!board) throw new Error("画板不存在。");
+    return importCommentTransfer(board, Buffer.from(data), comments);
+  });
+
   ipcMain.handle(
     "comments:add",
     async (_event, imagePath: string, text: string, position?: AssetComment["position"]) => {
@@ -2495,6 +2567,10 @@ export function registerIpc({
 
   ipcMain.handle("boards:importData", async (_event, data: ArrayBuffer) => importBoard(Buffer.from(data)));
   return () => {
+    closeAde();
+    app.removeListener("before-quit", closeAde);
+    closeLinkBrowsers();
+    app.removeListener("before-quit", closeLinkBrowsers);
     assetMaintenance.dispose();
     mediaAbort.abort();
     imageWorker.dispose();

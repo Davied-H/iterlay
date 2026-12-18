@@ -272,6 +272,31 @@ describe("canvas viewport controller", () => {
     act(() => harness.root.unmount());
   });
 
+  it("新建节点定位后不重放旧图片的选择请求", () => {
+    const harness = createHarness({ selectionTargetIds: ["old"], selectionTargetNonce: 1 });
+    act(() => flushFrames());
+    harness.fitView.mockClear();
+    harness.rerender({ focusKey: "new", focusNonce: 2, fitView: (...args) => harness.fitView(...args) });
+    act(() => flushFrames());
+    expect(harness.nodes.find(item => item.id === "new")?.selected).toBe(true);
+    expect(harness.fitView).not.toHaveBeenCalled();
+    expect(harness.setCenter).toHaveBeenCalledWith(532, 100, expect.anything());
+    act(() => harness.root.unmount());
+  });
+
+  it("定位完成后回调变化不会再次把视口拉回旧节点", () => {
+    const harness = createHarness({ focusKey: "old", focusNonce: 1 });
+    act(() => flushFrames());
+    harness.setCenter.mockClear();
+    harness.rerender({ setCenter: (...args) => harness.setCenter(...args) });
+    act(() => flushFrames());
+    expect(harness.setCenter).not.toHaveBeenCalled();
+    harness.rerender({ focusKey: "new", focusNonce: 2 });
+    act(() => flushFrames());
+    expect(harness.setCenter).toHaveBeenCalledOnce();
+    act(() => harness.root.unmount());
+  });
+
   it("cancels pending timers and animation frames on unmount", () => {
     const harness = createHarness();
     harness.rerender({

@@ -1,3 +1,4 @@
+import { CanvasNodeToolbar as NodeToolbar } from "./CanvasNodeToolbar";
 import { CanvasSelectionCountContext } from "./canvas-selection-context";
 import { useUiText } from "@/i18n";
 import { memo, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -17,7 +18,7 @@ import {
   Shuffle,
   StepForward
 } from "lucide-react";
-import { Handle, NodeToolbar, Position, useStore, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useStore, type NodeProps } from "@xyflow/react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { resolveImageToolbarSide } from "./image-toolbar-position";
@@ -277,8 +278,8 @@ function VideoNodeComponent({ id, data, selected, dragging, width, height }: Nod
           <VideoStatusIcon status={status} />{videoNodeStatusLabel(status)}
         </span>
       ) : null}
-      {toolbarVisible ? (
-        <PositionedVideoToolbar nodeId={id}>
+      {(
+        <PositionedVideoToolbar nodeId={id} visible={toolbarVisible}>
           <div
             role="toolbar"
             aria-label={uiText("视频操作")}
@@ -318,19 +319,19 @@ function VideoNodeComponent({ id, data, selected, dragging, width, height }: Nod
             {onOpenDetails ? <IconButton label={uiText("查看视频详情")} onClick={() => onOpenDetails(video)}><Info /></IconButton> : null}
           </div>
         </PositionedVideoToolbar>
-      ) : null}
+      )}
     </article>
   );
 }
 
-function PositionedVideoToolbar({ nodeId, children }: { nodeId: string; children: ReactNode }): React.ReactElement {
+function PositionedVideoToolbar({ nodeId, children, visible }: { nodeId: string; children: ReactNode; visible: boolean }): React.ReactElement {
   const position = useStore<Position>((state) => {
     const node = state.nodeLookup.get(nodeId);
     if (!node) return Position.Top;
     const screenTop = node.internals.positionAbsolute.y * state.transform[2] + state.transform[1];
     return resolveImageToolbarSide(screenTop) === "bottom" ? Position.Bottom : Position.Top;
   });
-  return <NodeToolbar isVisible position={position} offset={10} align="center">{children}</NodeToolbar>;
+  return <NodeToolbar isVisible={visible} position={position} offset={10} align="center">{children}</NodeToolbar>;
 }
 
 function VideoVersionMenu({

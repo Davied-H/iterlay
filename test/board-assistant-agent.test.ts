@@ -324,7 +324,7 @@ const textDecision = JSON.stringify({ text: "机械章鱼维修太阳翼，地�
 function recoveryTransport(complete: TextTransport["complete"]): TextTransport {
   return { complete, completeStream: async () => { throw new Error("unexpected stream"); } };
 }
-function recoveryResources(maxTurns = 12): PiAgentResourceOptions {
+function recoveryResources(): PiAgentResourceOptions {
   return {
     cwd: process.cwd(),
     agentDir: path.join(process.cwd(), ".test-agent"),
@@ -332,7 +332,7 @@ function recoveryResources(maxTurns = 12): PiAgentResourceOptions {
       providers: [], activeProviderId: "", textProviders: [], activeTextProviderId: "",
       videoProviders: [], activeVideoProviderId: "", language: "system", theme: "system",
       promptDockAutoCollapse: false, canvasThumbnailPreview: true,
-      piAgentBuiltinTools: [], piAgentSkillPaths: [], piAgentExtensionPaths: [], piAgentMaxTurns: maxTurns
+      piAgentBuiltinTools: [], piAgentSkillPaths: [], piAgentExtensionPaths: []
     },
     recordLog: vi.fn(),
     presentActivity: vi.fn()
@@ -482,7 +482,7 @@ describe("board assistant result recovery", () => {
     expect(JSON.stringify(complete.mock.calls[3][0])).toContain("job-123");
   });
 
-  it("reserves a result-only recovery budget when execution turns are exhausted", async () => {
+  it("finishes after a tool without forcing result-only recovery for a legacy turn limit", async () => {
     const execute = vi.fn(async () => ({ content: [{ type: "text" as const, text: "done" }], details: {} }));
     const complete = vi.fn()
       .mockResolvedValueOnce(JSON.stringify({
@@ -490,14 +490,15 @@ describe("board assistant result recovery", () => {
         toolCalls: [{ name: "read_fixture", arguments: {} }]
       }))
       .mockResolvedValueOnce(finishDecision());
-    const resources = recoveryResources(1);
+    const resources = recoveryResources();
+    Object.assign(resources.settings, { piAgentMaxTurns: 1 });
     await expect(collaborateSceneAgentWith(recoveryTransport(complete), recoveryRequest, undefined, [{
       name: "read_fixture", label: "读取", description: "读取状态", parameters: Type.Object({}), execute
     }], resources)).resolves.toMatchObject(validResult);
     expect(complete).toHaveBeenCalledTimes(2);
     expect(execute).toHaveBeenCalledOnce();
-    expect(resources.recordLog).toHaveBeenCalledWith(expect.objectContaining({
-      details: expect.objectContaining({ reason: "turn_limit" })
+    expect(resources.recordLog).not.toHaveBeenCalledWith(expect.objectContaining({
+      summary: "画板助手进入仅结果补交阶段"
     }));
   });
 
@@ -741,12 +742,32 @@ describe("creation agent natural completion", () => {
     expect(complete).toHaveBeenCalledTimes(4);
   });
 
-  it("does not treat a tool-turn limit as a completed creation", async () => {
+  it("continues a long creation beyond the former turn limit and response queue", async () => {
     const inspect = vi.fn(async () => ({ content: [{ type: "text" as const, text: "画板已读取" }], details: {} }));
-    const complete = vi.fn().mockResolvedValue(JSON.stringify({ text: "读取画板。", toolCalls: [{ name: "inspect_board", arguments: {} }] }));
-    await expect(collaborateSceneAgentWith(creationTransport(complete), creationRequest, undefined, [
+    const complete = vi.fn(async () => JSON.stringify(complete.mock.calls.length <= 60
+      ? { text: "读取画板。", toolCalls: [{ name: "inspect_board", arguments: {} }] }
+      : { text: "已完成全部检查。", toolCalls: [] }));
+    const resources = recoveryResources();
+    Object.assign(resources.settings, { piAgentMaxTurns: 1 });
+    const result = await collaborateSceneAgentWith(creationTransport(complete), creationRequest, undefined, [
       { name: "inspect_board", label: "读取画板", description: "读取画板", parameters: Type.Object({}), execute: inspect }
-    ], recoveryResources(1))).rejects.toThrow("工具调用上限");
-    expect(complete).toHaveBeenCalledOnce();
+    ], resources);
+    expect(result.message).toBe("已完成全部检查。");
+    expect(inspect).toHaveBeenCalledTimes(60);
+    expect(complete).toHaveBeenCalledTimes(61);
+  });
+
+  it("still stops an unlimited creation when the user cancels", async () => {
+    const controller = new AbortController();
+    const inspect = vi.fn(async () => {
+      if (inspect.mock.calls.length === 15) controller.abort();
+      return { content: [{ type: "text" as const, text: "画板已读取" }], details: {} };
+    });
+    const complete = vi.fn().mockResolvedValue(JSON.stringify({ text: "读取画板。", toolCalls: [{ name: "inspect_board", arguments: {} }] }));
+    await expect(collaborateSceneAgentWith(creationTransport(complete), creationRequest, controller.signal, [
+      { name: "inspect_board", label: "读取画板", description: "读取画板", parameters: Type.Object({}), execute: inspect }
+    ])).rejects.toMatchObject({ code: "REQUEST_CANCELLED" });
+    expect(inspect).toHaveBeenCalledTimes(15);
+    expect(complete).toHaveBeenCalledTimes(15);
   });
 });

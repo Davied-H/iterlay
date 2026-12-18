@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Download, ExternalLink, GalleryHorizontal, Image as ImageIcon, Film, Pencil, X } from "lucide-react";
+import { CreationCanvasPreview } from "./CreationCanvasPreview";
+import type { BoardCanvasNode } from "@shared/types";
+import { Loader2, RefreshCw, Check, Download, ExternalLink, GalleryHorizontal, Image as ImageIcon, Film, Pencil, X } from "lucide-react";
 import type { CreationArtifact } from "@shared/creation-session";
 import { getImageWorkbenchApi, hasImageWorkbenchApi } from "@/lib/image-workbench-api";
 import { artifactUrl } from "@/lib/creation-workspace";
@@ -10,6 +12,10 @@ import "./creation-workspace.css";
 export interface CreationArtifactRendererProps {
   artifact: CreationArtifact;
   url?: string;
+  canvas?: BoardCanvasNode;
+  loading?: boolean;
+  loadFailed?: boolean;
+  onRetry?: () => void;
 }
 type Renderer = (props: CreationArtifactRendererProps) => ReactNode;
 const renderers = new Map<string, Renderer>();
@@ -21,17 +27,25 @@ export function registerCreationArtifactRenderer(kind: string, renderer: Rendere
   return () => { if (renderers.get(kind) === renderer) renderers.delete(kind); };
 }
 
-function ArtifactMedia({ artifact, url }: CreationArtifactRendererProps): React.ReactElement {
+function ArtifactMedia({ artifact, url, canvas, loading, loadFailed, onRetry }: CreationArtifactRendererProps): React.ReactElement {
   const uiText = useUiText();
+  const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const retry = (): void => { setFailed(false); setLoaded(false); setRevision(value => value + 1); onRetry?.(); };
+  if (artifact.kind === "canvas" && canvas) return <CreationCanvasPreview node={canvas} />;
+  if (failed || loadFailed) return <div className="creation-artifact-unavailable" role="alert"><span>{uiText("预览加载失败，请重试或在画板中打开。")}</span><button type="button" onClick={retry}><RefreshCw size={14} />{uiText("重试")}</button></div>;
+  if (loading) return <div className="creation-artifact-unavailable" role="status"><Loader2 size={20} className="animate-spin motion-reduce:animate-none" /><span>{uiText("正在加载成果…")}</span></div>;
   if (artifact.kind === "comic-drama" || artifact.mediaType === "project") return <div className="creation-artifact-unavailable"><Film size={25} />
     <strong>{artifact.boardName}</strong><span>{uiText("项目已创建，可在画板中继续编排。")}</span></div>;
-  if (url && (artifact.kind === "video" || artifact.mediaType === "video")) return <video controls preload="metadata" src={url} aria-label={uiText("生成的视频")} />;
-  if (url && (artifact.kind === "image" || artifact.mediaType === "image")) return <img src={url} alt={artifact.boardName} loading="lazy" />;
+  if (url && (artifact.kind === "video" || artifact.mediaType === "video")) return <div className="creation-media-frame">{!loaded ? <Loader2 className="creation-media-spinner animate-spin motion-reduce:animate-none" size={20} /> : null}<video key={revision} controls preload="metadata" src={url} onLoadedData={() => setLoaded(true)} onError={() => setFailed(true)} aria-label={uiText("生成的视频")} /></div>;
+  if (url && (artifact.kind === "image" || artifact.mediaType === "image")) return <div className="creation-media-frame">{!loaded ? <Loader2 className="creation-media-spinner animate-spin motion-reduce:animate-none" size={20} /> : null}<img key={revision} src={url} alt={artifact.boardName} onLoad={() => setLoaded(true)} onError={() => setFailed(true)} /></div>;
   return <div className="creation-artifact-unavailable">{artifact.kind === "video" ? <Film size={20} /> : <ImageIcon size={20} />}
     <span>{uiText(artifact.status === "pending" ? "任务仍在处理中，可打开画板查看进度。" : "素材暂时不可用，请打开画板查看。")}</span></div>;
 }
 
-export function CreationArtifactPanel({ artifacts, onUpdate, onClose, onOpenBoard, onRefine }: {
+export function CreationArtifactPanel({ open = true, artifacts, onUpdate, onClose, onOpenBoard, onRefine }: {
+  open?: boolean;
   artifacts: CreationArtifact[];
   onUpdate: (artifact: CreationArtifact, siblings?: CreationArtifact[]) => void;
   onClose: () => void;
@@ -39,14 +53,20 @@ export function CreationArtifactPanel({ artifacts, onUpdate, onClose, onOpenBoar
   onRefine: (artifact: CreationArtifact) => void;
 }): React.ReactElement {
   const uiText = useUiText();
+  const [canvases, setCanvases] = useState<Record<string, BoardCanvasNode>>({});
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [pluginLabels, setPluginLabels] = useState<Record<string, string>>({});
-  const [activeId, setActiveId] = useState(artifacts.at(-1)?.id);
+  const latestId = artifacts.at(-1)?.id;
+  const [activeId, setActiveId] = useState(latestId);
+  useEffect(() => { setActiveId(latestId); }, [latestId]);
   useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent): void => { if (event.key === "Escape") onClose(); };
+    const closeOnEscape = (event: KeyboardEvent): void => { if (open && event.key === "Escape" && !event.defaultPrevented && !document.querySelector("[data-radix-popper-content-wrapper]")) onClose(); };
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
+  }, [onClose, open]);
   const active = artifacts.find((item) => item.id === activeId) ?? artifacts.at(-1);
   useEffect(() => {
     if (!hasImageWorkbenchApi()) return;
@@ -68,6 +88,7 @@ export function CreationArtifactPanel({ artifacts, onUpdate, onClose, onOpenBoar
       const boards = new Map(await Promise.all([...new Set(artifacts.map((item) => item.boardId))]
         .map(async (id) => [id, await api.getBoard(id)] as const)));
       const next: Record<string, string> = {};
+      const nextCanvases: Record<string, BoardCanvasNode> = {};
       for (const artifact of artifacts) {
         let updated = artifact;
         if ((artifact.kind === "video" || artifact.mediaType === "video") && artifact.status === "pending" && artifact.jobId) {
@@ -90,19 +111,21 @@ export function CreationArtifactPanel({ artifacts, onUpdate, onClose, onOpenBoar
           }
         }
         const board = boards.get(artifact.boardId);
+        const canvas = board?.nodes.find((node): node is BoardCanvasNode => node.type === "canvas" && node.id === artifact.nodeId);
+        if (canvas) nextCanvases[artifact.id] = canvas;
         const url = board && artifactUrl(board, updated);
         if (url) next[artifact.id] = url;
       }
-      if (alive) setUrls(next);
+      if (alive) { setUrls(next); setCanvases(nextCanvases); setLoading(false); setLoadFailed(false); }
     };
-    void refresh().catch(() => undefined);
+    void refresh().catch(() => { if (alive) { setLoadFailed(true); setLoading(false); } });
     const timer = artifacts.some((item) => item.status === "pending") ? window.setInterval(() => void refresh().catch(() => undefined), 4_000) : null;
     return () => { alive = false; if (timer) window.clearInterval(timer); };
-  }, [artifacts, onUpdate]);
+  }, [artifacts, onUpdate, revision]);
   if (!active) return <></>;
   const RendererView = renderers.get(active.kind) ?? ArtifactMedia;
   const statusLabel = uiText(active.status === "ready" ? "已保存" : active.status === "pending" ? "处理中" : "不可用");
-  return <aside className="creation-artifact-panel" aria-label={uiText("创作成果")}>
+  return <div className="creation-artifact-shell" data-open={open} inert={!open} aria-hidden={!open}><aside className="creation-artifact-panel" aria-label={uiText("创作成果")}>
     <header className="creation-artifact-header">
       <div className="creation-artifact-heading">
         <h2 title={active.boardName}>{active.boardName}</h2>
@@ -130,6 +153,6 @@ export function CreationArtifactPanel({ artifacts, onUpdate, onClose, onOpenBoar
         <button className="create-chat-icon-button" type="button" aria-label={uiText("收起成果预览")} title={uiText("收起成果预览")} onClick={onClose}><X size={17} /></button>
       </div>
     </header>
-    <div className="creation-artifact-view"><RendererView artifact={active} url={urls[active.id]} /></div>
-  </aside>;
+    <div className="creation-artifact-view" data-kind={active.kind}><RendererView key={active.id} artifact={active} url={urls[active.id]} canvas={canvases[active.id]} loading={loading} loadFailed={loadFailed} onRetry={() => { setLoadFailed(false); setLoading(true); setRevision(value => value + 1); }} /></div>
+  </aside></div>;
 }

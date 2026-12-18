@@ -8,6 +8,11 @@ import { TextNode } from "@/components/canvas/TextNode";
 import { LinkNode } from "@/components/canvas/LinkNode";
 import { CANVAS_EDITOR_FLUSH_EVENT } from "../shared/types";
 
+// 节点交互测试直接使用已加载的动画组件，分包加载由独立用例覆盖。
+vi.mock("@/components/canvas/CanvasNodeToolbar", async () => {
+  const { CanvasNodeToolbarMotion } = await import("@/components/canvas/CanvasNodeToolbarMotion");
+  return { CanvasNodeToolbar: CanvasNodeToolbarMotion };
+});
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -200,6 +205,7 @@ describe("链接卡片交互", () => {
         url: "https://example.com/ref",
         title: "参考",
         description: "说明",
+        viewMode: "card",
       },
     });
     expect(writeText).not.toHaveBeenCalled();
@@ -242,6 +248,27 @@ describe("链接网站图标与内嵌预览", () => {
     root = createRoot(host);
     act(() => root!.render(createElement(Harness)));
   }
+
+  it("有效链接默认预览，地址栏只在提交时导航并拒绝非法协议", () => {
+    const changed = vi.fn();
+    controlled({ url: "https://address.example/original" }, changed);
+    const originalFrame = document.querySelector("iframe")!;
+    expect(originalFrame).not.toBeNull();
+    expect(document.querySelector<HTMLInputElement>('[aria-label="网页地址"]')?.value).toBe("https://address.example/original");
+    act(() => input("网页地址", "next.example/docs"));
+    expect(document.querySelector("iframe")).toBe(originalFrame);
+    expect(changed).not.toHaveBeenCalled();
+    act(() => document.querySelector(".canvas-link-address-form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(document.querySelector("iframe")?.src).toBe("https://next.example/docs");
+    expect(changed).toHaveBeenCalledWith("n", expect.objectContaining({ url: "https://next.example/docs", viewMode: "preview" }));
+    const loaded = document.querySelector("iframe");
+    act(() => input("网页地址", "javascript:alert(1)"));
+    act(() => document.querySelector(".canvas-link-address-form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(document.querySelector("iframe")).toBe(loaded);
+    expect(document.querySelector('[aria-label="网页地址"]')?.getAttribute("aria-invalid")).toBe("true");
+    act(() => document.querySelector('[aria-label="网页地址"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector<HTMLInputElement>('[aria-label="网页地址"]')?.value).toBe("https://next.example/docs");
+  });
 
   it("预览默认阻止网页交互，只有播放按钮能进入操作且不重新载入网页", () => {
     const changed = vi.fn();
@@ -316,6 +343,7 @@ describe("链接网站图标与内嵌预览", () => {
     controlled(
       {
         url: "https://preview-mode.example/docs",
+        viewMode: "card",
         title: "参考",
         displayWidth: 420,
         displayHeight: 216,
@@ -406,6 +434,47 @@ describe("链接网站图标与内嵌预览", () => {
     )!;
     expect(external.href).toBe("https://saved-preview.example/");
     expect(external.rel).toContain("noopener");
+  });
+
+  it("预检查未完成时也立即加载，播放和暂停只切换操作权限", async () => {
+    let resolveCheck!: (value: { status: string }) => void;
+    const checkSitePreview = vi.fn(() => new Promise<{ status: string }>(resolve => { resolveCheck = resolve; }));
+    vi.stubGlobal("imageWorkbench", { checkSitePreview, getSiteIcon: async () => ({ origin: "https://eager-preview.example", dataUrl: null }) });
+    await act(async () => controlled({ url: "https://eager-preview.example/" }));
+    const frame = document.querySelector("iframe")!;
+    expect(frame).not.toBeNull();
+    expect(frame.src).toBe("https://eager-preview.example/");
+    expect(frame.getAttribute("loading")).toBe("eager");
+    expect(frame.style.pointerEvents).toBe("none");
+    // 页面加载事件尚未到达，播放也不能重新创建或更换网址。
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="开始操作网页"]')!.click());
+    expect(document.querySelector("iframe")).toBe(frame);
+    expect(frame.style.pointerEvents).toBe("");
+    await act(async () => resolveCheck({ status: "available" }));
+    expect(document.querySelector("iframe")).toBe(frame);
+    expect(checkSitePreview).toHaveBeenCalledOnce();
+    act(() => {
+      frame.dispatchEvent(new Event("load"));
+      document.querySelector<HTMLButtonElement>('[aria-label="退出网页操作"]')!.click();
+    });
+    expect(document.querySelector("iframe")).toBe(frame);
+    expect(frame.style.pointerEvents).toBe("none");
+    expect(document.querySelector(".canvas-link-web-status")).toBeNull();
+  });
+
+  it("证书或嵌入策略失败显示原因，重试恢复自动加载iframe", async () => {
+    const checkSitePreview = vi.fn().mockResolvedValueOnce({ status: "unavailable", reason: "tls" }).mockResolvedValueOnce({ status: "available" });
+    vi.stubGlobal("imageWorkbench", { checkSitePreview, getSiteIcon: async () => ({ origin: "https://certificate.example", dataUrl: null }) });
+    await act(async () => {
+      controlled({ url: "https://certificate.example/", viewMode: "preview" });
+    });
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(document.body.textContent).toContain("网站证书验证失败");
+    expect(document.querySelector<HTMLAnchorElement>(".canvas-link-web-footer a")?.href).toBe("https://certificate.example/");
+    await act(async () => document.querySelector<HTMLButtonElement>(".canvas-link-web-error button")!.click());
+    expect(checkSitePreview).toHaveBeenCalledTimes(2);
+    expect(document.querySelector("iframe")).not.toBeNull();
+    expect(document.body.textContent).not.toContain("网站证书验证失败");
   });
 
   it("自动读取缓存图标，地址切换后忽略旧请求，坏图片回退默认图标", async () => {

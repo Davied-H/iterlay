@@ -6,7 +6,8 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
-  Download,
+  Ellipsis,
+  Check,
   FileDown,
   GalleryHorizontalEnd,
   History,
@@ -64,8 +65,7 @@ interface TopBarProps {
   canBatchDownload: boolean;
   onBatchDownload: () => void;
   onExportBoard: () => void;
-  onContinueInAgent?: () => void;
-  agentName?: string;
+  onContinueInAgent?: (agent: "codex" | "claude-code") => void;
   agentBusy?: boolean;
   onOpenImageDelivery?: () => void;
   canUndo: boolean;
@@ -103,7 +103,6 @@ export function TopBar({
   onBatchDownload,
   onExportBoard,
   onContinueInAgent,
-  agentName = "Codex",
   agentBusy = false,
   onOpenImageDelivery,
   canUndo,
@@ -179,7 +178,7 @@ export function TopBar({
       {/* 仅中间空白区负责拖窗，避免首次导航后 Electron 的拖拽命中表吞掉操作按钮。 */}
       <header
         data-workspace-topbar=""
-        className="workbench-page-header window-titlebar-overlay-safe window-titlebar-overlay-safe--compact sticky inset-x-0 top-0 z-20 flex h-12 items-center gap-3 bg-background/95 px-4 max-[600px]:gap-1"
+        className="workbench-page-header window-titlebar-overlay-safe window-titlebar-overlay-safe--compact sticky inset-x-0 top-0 z-20 flex h-12 items-center gap-3 px-4 max-[600px]:gap-1"
         data-window-platform={IS_MAC_PLATFORM ? "macos" : "windows"}
       >
         <div className="flex min-w-0 items-center gap-1 overflow-hidden [-webkit-app-region:no-drag]">
@@ -483,95 +482,64 @@ export function TopBar({
             </Tooltip>
           ) : null}
 
-          {onContinueInAgent ? <Tooltip>
-            <TooltipTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" disabled={agentBusy} onClick={onContinueInAgent} aria-label={uiText("在 {{ui:0}} 继续", [agentName])}>{agentBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}</Button></TooltipTrigger>
-            <TooltipContent>{uiText("在 {{ui:0}} 继续", [agentName])}</TooltipContent>
-          </Tooltip> : null}
-          {commentsEnabled ? <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant={commentOpen ? "secondary" : "ghost"}
-                size="icon"
-                className="h-8 w-8"
-                aria-label={uiText("评论")}
-                aria-expanded={commentOpen}
-                data-tour="comment"
-                onClick={onToggleComment}
-              >
-                <MessageSquare className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{uiText("评论 (C)")}</TooltipContent>
-          </Tooltip> : null}
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label={uiText("图片回收站")}
-                onClick={onOpenImageTrash}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{uiText("图片回收站")}</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 max-[720px]:hidden"
-                aria-label={uiText("画板快捷键")}
-                aria-keyshortcuts={SHORTCUT_HELP_ARIA}
-                onClick={onOpenShortcutHelp}
-              >
-                <Keyboard className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{uiText("画板快捷键 (")}{SHORTCUT_HELP_LABEL})</TooltipContent>
-          </Tooltip>
-
-          <div className="group/download-menu relative">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label={uiText("下载与导出")}
-              aria-haspopup="menu"
-            >
-              <Download className="h-4 w-4" />
-            </Button>
-            {/* 浮层超出顶栏按钮行后，也要脱离 Electron 的窗口拖拽命中区域。 */}
-            <div className="pointer-events-none invisible absolute right-0 top-full z-30 w-36 pt-1 opacity-0 transition-opacity duration-150 [-webkit-app-region:no-drag] group-focus-within/download-menu:visible group-focus-within/download-menu:pointer-events-auto group-focus-within/download-menu:opacity-100 group-hover/download-menu:visible group-hover/download-menu:pointer-events-auto group-hover/download-menu:opacity-100">
-              <div
-                role="menu"
-                aria-label={uiText("下载与导出选项")}
-                className="overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={!canBatchDownload}
-                  onClick={onBatchDownload}
-                  className="flex h-8 w-full items-center gap-2 rounded px-2 text-left text-xs transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:pointer-events-none disabled:opacity-45"
-                >
-                  <Images aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
-                  {uiText("批量下载")}</button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={onExportBoard}
-                  className="flex h-8 w-full items-center gap-2 rounded px-2 text-left text-xs transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
-                >
-                  <FileDown aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
-                  {uiText("导出画板")}</button>
-              </div>
-            </div>
-          </div>
+          {onContinueInAgent ? <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 data-[state=open]:bg-accent" disabled={agentBusy} aria-busy={agentBusy} aria-label={uiText("在 Agent 中继续")}>
+                    {agentBusy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Bot aria-hidden className="h-4 w-4" />}
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{uiText("在 Agent 中继续")}</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
+              <DropdownMenuLabel>{uiText("选择 Agent")}</DropdownMenuLabel>
+              {(["codex", "claude-code"] as const).map((agent) => (
+                <DropdownMenuItem key={agent} disabled={agentBusy} onSelect={() => onContinueInAgent(agent)}>
+                  <Bot aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
+                  {agent === "codex" ? "Codex" : "Claude Code"}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu> : null}
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 data-[state=open]:bg-accent" aria-label={uiText("更多操作")}>
+                    <Ellipsis aria-hidden className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>{uiText("更多操作")}</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end" sideOffset={6} className="w-52 [-webkit-app-region:no-drag]" aria-label={uiText("更多操作")}>
+              {commentsEnabled ? <DropdownMenuItem data-tour="comment" onSelect={onToggleComment}>
+                <MessageSquare aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
+                {uiText("评论")}
+                {commentOpen ? <Check aria-hidden className="ml-auto h-3.5 w-3.5 text-muted-foreground" /> : <span className="ml-auto text-xs text-muted-foreground">C</span>}
+              </DropdownMenuItem> : null}
+              <DropdownMenuItem onSelect={onOpenImageTrash}>
+                <Trash2 aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
+                {uiText("图片回收站")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onOpenShortcutHelp} aria-keyshortcuts={SHORTCUT_HELP_ARIA}>
+                <Keyboard aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
+                {uiText("画板快捷键")}
+                <span className="ml-auto pl-4 text-xs text-muted-foreground">{SHORTCUT_HELP_LABEL}</span>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={!canBatchDownload} onSelect={onBatchDownload}>
+                <Images aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
+                {uiText("批量下载")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onExportBoard}>
+                <FileDown aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
+                {uiText("导出画板")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
         </div>
       </header>

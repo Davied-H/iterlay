@@ -1,0 +1,4 @@
+interface:
+  display_name: "Iterlay 创作与交付"
+  short_description: "使用 Iterlay 生成、继续改图，复用画板和模型，按格式与尺寸交付素材"
+  default_prompt: "使用 $iterlay-cli 完成我的创作需求，沿用已有画板和模型，检查并交付结果。"

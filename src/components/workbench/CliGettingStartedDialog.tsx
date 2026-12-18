@@ -233,7 +233,7 @@ export function CliGettingStartedDialog({ open, onOpenChange, onOpenSettings, on
             </ol>
             <div key={agentStep} className="cli-guide-agent-stage">
               {agentStep === 1 ? <GuideStep number={1} title={uiText("选择你的编程助手")} headingRef={stepHeadingRef}>
-                <p>{uiText("安装 using-iterlay Skill，让助手知道如何调用 CLI。")}</p>
+                <p>{uiText("安装 iterlay-cli Skill，让助手知道如何调用 CLI。")}</p>
                 <div className="cli-guide-agents" role="group" aria-label={uiText("选择 Coding Agent")}>
                   {(["codex", "claude-code"] as const).map((id) => <button type="button" key={id} disabled={Boolean(busy)} aria-pressed={agent === id} onClick={() => { setSelectedAgent(id); setShowPrompt(false); }}>
                     {id === "codex" ? <Terminal aria-hidden="true" /> : <CodeXml aria-hidden="true" />}<span>{id === "codex" ? "Codex" : "Claude Code"}</span><span className="cli-guide-radio" aria-hidden="true" />
@@ -255,7 +255,7 @@ export function CliGettingStartedDialog({ open, onOpenChange, onOpenSettings, on
                 </GuideStep>
               ) : <GuideStep number={3} title={uiText("把第一项任务交给它")} headingRef={stepHeadingRef}>
                 <div className="cli-guide-task-options" role="group" aria-label={uiText("选择入门任务")}><button type="button" aria-pressed={task === "check"} onClick={() => setTask("check")}>{uiText("检查准备情况")}</button><button type="button" aria-pressed={task === "create"} onClick={() => setTask("create")}>{uiText("生成第一张图")}</button></div>
-                <div className="cli-guide-prompt"><code>{agent === "codex" ? "$using-iterlay" : "/using-iterlay"}</code>
+                <div className="cli-guide-prompt"><code>{agent === "codex" ? "$iterlay-cli" : "/iterlay-cli"}</code>
                   <p>{uiText(task === "check" ? "检查 Iterlay 是否可连接、图片服务是否已配置，告诉我还需要做什么。先不生成图片。" : "帮我生成一张 FIELD 音箱网站主图。先说明模型、张数与费用，等我确认后再生成。")}</p>
                   <div className="cli-guide-prompt-actions"><Button type="button" size="sm" onClick={() => void copy(prompt, taskKey)}>{copied === taskKey ? <Check /> : <Copy />}{uiText(copied === taskKey ? "已复制" : task === "check" ? "复制检查任务" : "复制生成任务")}</Button><span>{uiText(task === "check" ? "只读检查，不调用模型。" : "确认模型与费用后再生成。")}</span></div>
                   <details open={showPrompt} onToggle={(event) => setShowPrompt(event.currentTarget.open)}><summary>{uiText("查看完整任务")}</summary><pre>{prompt}</pre></details>

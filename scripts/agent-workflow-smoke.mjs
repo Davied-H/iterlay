@@ -107,7 +107,7 @@ try {
   assert.equal(delivered.appliedToBoard, false);
   assert.deepEqual((await cli("boards", "show", board.id)).nodes, beforeDelivery.nodes);
   const bytes = await readFile(path.join(output, "delivery.jpg")); assert.equal(bytes.subarray(0, 2).toString("hex"), "ffd8");
-  const dimensions = await exec(process.execPath, ["resources/skills/using-iterlay/scripts/validate-image-batch.mjs", "--expected", "600x600", path.join(output, "delivery.jpg")]);
+  const dimensions = await exec(process.execPath, ["resources/skills/iterlay-cli/scripts/validate-image-batch.mjs", "--expected", "600x600", path.join(output, "delivery.jpg")]);
   assert.equal(JSON.parse(dimensions.stdout).ok, true);
   const recorded = await cli("agent", "show", sessionId);
   assert(recorded.tasks.some(entry => entry.exportedPaths?.includes(path.join(output, "delivery.jpg"))));

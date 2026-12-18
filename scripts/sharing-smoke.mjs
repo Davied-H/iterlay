@@ -50,13 +50,13 @@ try {
     const window = dom.window;
     const received = [];
     Object.defineProperty(window, "crypto", { value: webcrypto });
-    Object.assign(window, { TextEncoder, TextDecoder, Blob, fetch, RTCPeerConnection: direct ? RTCPeerConnection : undefined });
+    Object.assign(window, { TextEncoder: globalThis.TextEncoder, TextDecoder: globalThis.TextDecoder, Blob: globalThis.Blob, fetch, RTCPeerConnection: direct ? RTCPeerConnection : undefined });
     window.AbortSignal = AbortSignal;
     window.URL.createObjectURL = (blob) => { received.push(blob); return "blob:https://example.test/" + received.length; };
     window.URL.revokeObjectURL = () => {};
     window.IntersectionObserver = class {
       constructor(callback) { this.callback = callback; }
-      observe(target) { queueMicrotask(() => this.callback([{ target, isIntersecting: true }])); }
+      observe(target) { globalThis.queueMicrotask(() => this.callback([{ target, isIntersecting: true }])); }
       unobserve() {}
     };
     await window.eval(`(async()=>{${script}\n})()`);

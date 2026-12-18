@@ -12,21 +12,46 @@
   pointer-events: none;
 }
 .prompt-fusion:has(> .prompt-fusion-capsule) { transition: none; }
-.prompt-fusion[data-fusion-sizing] > .prompt-fusion-composer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  margin-top: 0;
+.prompt-fusion[data-fusion-sizing] {
+  /* 胶囊的最终max-width不能提前裁断外壳动画。内部固定排版，外壳只负责裁切。 */
+  max-width: none !important;
+  max-height: none !important;
+  overflow: hidden;
+  contain: layout paint;
+  /* 收起面板上方是箭头留白，不能给整个测量外框刷底色。 */
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  will-change: width, height;
+  isolation: isolate;
 }
-.prompt-fusion[data-fusion-sizing="collapse"] > :is(.prompt-fusion-composer, .prompt-fusion-conversation) {
+/* 仅可见的输入表面参与形变，顶部留白保持透明。 */
+.prompt-fusion[data-fusion-sizing]::after {
+  content: "";
+  position: absolute;
+  inset: var(--fusion-surface-top, 0px) 0 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--chat-surface);
+  pointer-events: none;
+}
+.prompt-fusion[data-fusion-sizing] > .prompt-fusion-expand-handle {
+  pointer-events: none;
+}
+.prompt-fusion[data-fusion-sizing] > :is(.prompt-fusion-composer, .prompt-fusion-conversation) {
+  position: absolute;
   left: 50%;
   right: auto;
-  width: var(--fusion-exit-width);
+  width: var(--fusion-content-width);
   transform: translateX(-50%);
 }
-.prompt-fusion[data-fusion-sizing="collapse"] > .prompt-fusion-composer {
-  padding: var(--fusion-exit-padding);
+.prompt-fusion[data-fusion-sizing] > .prompt-fusion-composer {
+  bottom: 0;
+  margin-top: 0;
+  padding: var(--fusion-content-padding);
+}
+.prompt-fusion[data-fusion-sizing] > .prompt-fusion-conversation {
+  top: 0;
 }
 .prompt-fusion[data-assistant-dock-side="floating"][data-fusion-capsule="true"] {
   border: 1px solid var(--chat-border);
@@ -46,13 +71,6 @@
   transform: none;
   opacity: 1;
   pointer-events: auto;
-}
-/* 退出内容随同一个外壳裁切收拢，结束后再切换为胶囊，避免先变成空壳。 */
-.prompt-fusion[data-fusion-sizing="collapse"] > :is(.prompt-fusion-composer, .prompt-fusion-conversation) {
-  opacity: 1;
-}
-.prompt-fusion[data-fusion-sizing="collapse"] > .prompt-fusion-capsule {
-  opacity: 0;
 }
 .prompt-fusion-capsule-open {
   display: flex;

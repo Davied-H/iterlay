@@ -1,3 +1,4 @@
+import { boardArtifactFromTool } from "../agents/tool-artifact.js";
 import type {
   FauxContentBlock as CodingFauxContentBlock,
   FauxResponseFactory as CodingFauxResponseFactory,
@@ -112,6 +113,7 @@ export async function collaborateSceneWith(
     maxTokens: 4096
   }, signal);
   const result = parseSceneCollaboration(content);
+  if (req.adviceOnly) return { message: result.message, intent: "chat", fields: [] };
   const reviewed = await reviewSceneCollaborationIfNeeded(transport, req, result, signal);
   return ensureExecutableSceneResult(req, reviewed);
 }
@@ -145,7 +147,7 @@ export async function collaborateSceneStreamWith(
 
       const fields = extractStreamingSceneFields(raw);
       const signature = JSON.stringify(fields);
-      if (fields.length > 0 && signature !== emittedFieldSignature) {
+      if (!req.adviceOnly && fields.length > 0 && signature !== emittedFieldSignature) {
         emittedFieldSignature = signature;
         onFields?.(fields);
       }
@@ -156,6 +158,7 @@ export async function collaborateSceneStreamWith(
     throw new ProviderError("EMPTY_RESPONSE", "图片场景大师未返回场景内容。");
   }
   const result = parseSceneCollaboration(rawContent);
+  if (req.adviceOnly) return { message: result.message, intent: "chat", fields: [] };
   const reviewed = await reviewSceneCollaborationIfNeeded(transport, req, result, signal);
   return ensureExecutableSceneResult(req, reviewed);
 }
@@ -199,7 +202,6 @@ export interface PiAgentResourceOptions {
 interface AssistantCompletionState {
   result: CollaborateSceneResult | null;
   turns: number;
-  maxTurns: number;
   repairs: number;
   repairing: boolean;
   reason: string;
@@ -227,7 +229,6 @@ export async function collaborateSceneAgentStreamWith(
   const completion: AssistantCompletionState = {
     result: null,
     turns: 0,
-    maxTurns: Math.max(1, Math.min(50, resourceOptions?.settings.piAgentMaxTurns ?? 12)),
     repairs: 0,
     repairing: false,
     reason: "missing_result",
@@ -303,11 +304,13 @@ export async function collaborateSceneAgentStreamWith(
       maxTokens: 16_384
     }]
   });
-  provider.setResponses(Array.from(
-    // Extra local stop responses bound the loop without exhausting the faux provider queue.
-    { length: completion.maxTurns + 6 },
-    () => createCodingAgentDecisionFactory(transport, req.creationWorkflow ? [] : ["finish_assistant_result"], completion, resourceOptions?.presentReasoningSummary, streamMessage, req.creationWorkflow ? resourceOptions?.presentActivity : undefined)
-  ));
+  const decide = createCodingAgentDecisionFactory(transport, req.creationWorkflow ? [] : ["finish_assistant_result"], completion, resourceOptions?.presentReasoningSummary, streamMessage, req.creationWorkflow ? resourceOptions?.presentActivity : undefined);
+  // 按需补充下一轮决策，队列始终只保留一个入口，不限制任务轮数。
+  const nextDecision: CodingFauxResponseFactory = (...args) => {
+    provider.appendResponses([nextDecision]);
+    return decide(...args);
+  };
+  provider.setResponses([nextDecision]);
   const runtime = await ModelRuntime.create({
     authPath: resourceOptions?.agentDir ? path.join(resourceOptions.agentDir, "auth.json") : undefined,
     modelsPath: resourceOptions?.agentDir ? path.join(resourceOptions.agentDir, "models.json") : undefined,
@@ -364,17 +367,23 @@ export async function collaborateSceneAgentStreamWith(
   });
   resourceOptions?.onSessionReady?.((instruction) => session.steer(instruction));
   const abort = () => void session.abort();
+  const toolInputs = new Map<string, unknown>();
   const unsubscribeTools = session.subscribe((event) => {
     if (signal?.aborted) return;
     if (event.type === "tool_execution_start") {
+      toolInputs.set(event.toolCallId, event.args);
       resourceOptions?.presentTool?.({
         id: event.toolCallId, name: event.toolName, status: "running",
+        ...(event.toolName.startsWith("mcp__") ? { server: event.toolName.split("__")[1] } : {}),
         input: sanitizeAssistantToolDetails(event.args)
       });
     } else if (event.type === "tool_execution_end") {
+      const boardArtifact = event.isError ? undefined : boardArtifactFromTool(event.toolName, toolInputs.get(event.toolCallId), event.result);
+      toolInputs.delete(event.toolCallId);
       resourceOptions?.presentTool?.({
         id: event.toolCallId, name: event.toolName,
         status: event.isError ? "error" : "completed",
+        ...(boardArtifact ? { boardArtifact } : {}),
         output: sanitizeAssistantToolDetails(event.result)
       });
     }
@@ -449,9 +458,7 @@ export async function collaborateSceneAgentStreamWith(
     if (!result) {
       if (req.creationWorkflow) {
         throw new ProviderError("ASSISTANT_RESULT_INCOMPLETE",
-          completion.reason === "turn_limit"
-            ? "助手已达到本轮工具调用上限。已执行的操作不会重试，请核对任务状态后继续。"
-            : "助手未返回有效回复。已执行的操作不会重试，请核对任务状态后继续。");
+          "助手未返回有效回复。已执行的操作不会重试，请核对任务状态后继续。");
       }
       const partial = completion.lastText
         ? `\n\n未校验的回复草稿（不代表操作完成）：\n${completion.lastText.slice(0, 4000)}`
@@ -524,13 +531,7 @@ function createCodingAgentDecisionFactory(
       { stopReason: "stop" }
     );
     if (streamOptions?.signal?.aborted || state.upstreamError) return stop();
-    if (state.repairing ? state.repairs >= 2 : state.turns >= state.maxTurns) {
-      if (!state.repairing) {
-        state.reason = "turn_limit";
-        state.feedback = "";
-      }
-      return stop();
-    }
+    if (state.repairing && state.repairs >= 2) return stop();
     if (state.repairing) {
       state.repairs += 1;
       context = { ...context, tools: context.tools?.filter((tool) => terminalToolNames.includes(tool.name)) };

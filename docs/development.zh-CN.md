@@ -7,6 +7,7 @@
 环境要求：
 
 - Node.js **22.12+**、**pnpm 10**。
+- 桌面端使用 Electron **45**，最低支持 **macOS 13**；剪贴板写入使用异步 `ClipboardItem` API。
 - macOS 需要 Xcode Command Line Tools（`xcode-select --install`）；原生图片分层组件使用 macOS 14 SDK。
 
 ```bash
@@ -19,6 +20,8 @@ pnpm dev
 后台重启和退出前会等待画板保存。如果保存失败导致工作区继续运行，开发服务会保留连接并暂停自动重启；先在网页处理保存错误，再按 Ctrl+C 重试。启动器不会强制结束仍在编辑的工作区。
 
 网页开发数据独立保存在 `tmp/browser-dev/user-data/`，与已安装 App 的数据分开；可通过 `ITERLAY_BROWSER_DEV_USER_DATA` 指定其他开发目录。带鉴权的桥接服务仅监听本机回环地址，并且只在此开发模式下启用。打包后的 App 继续通过 Electron IPC 工作。
+
+本机于 2026-12-08 清理临时文件时，将现有开发数据迁至 `.local-dev/user-data/`，旧路径 `tmp/browser-dev/user-data/` 保留为符号链接，兼容已有画板素材绝对路径和运行中的开发服务。`.local-dev/` 已忽略；清理临时目录时保留此链接及其目标。新克隆仍使用上述默认目录。
 
 日常调试和验证默认在网页进行。仅在用户明确要求 App 测试时运行 `pnpm electron:dev`，用于验证原生窗口、应用生命周期等桌面行为。`pnpm dev:ui` 保留不启动后台服务的独立 Vite 预览入口。
 

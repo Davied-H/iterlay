@@ -109,7 +109,6 @@ export function createSettingsActions(dependencies: SettingsActionDependencies) 
   setPiAgentExtensionPaths,
   setPiAgentCustomSkillPaths,
   setPiAgentCustomExtensionPaths,
-  setPiAgentMaxTurns,
   setPiAgentWebSearchMaxResults,
   setBoardAssistantIntentSuggestionCount,
   setMemoryEnabled,
@@ -338,11 +337,6 @@ function changePiAgentCustomExtensionPaths(next: string[]): void {
     persistSettingsPatch({ piAgentCustomExtensionPaths: next });
   }
 
-function changePiAgentMaxTurns(next: number): void {
-    setPiAgentMaxTurns(next);
-    persistSettingsPatch({ piAgentMaxTurns: next });
-  }
-
 function changePiAgentWebSearchMaxResults(next: number): void {
     setPiAgentWebSearchMaxResults(next);
     persistSettingsPatch({ piAgentWebSearchMaxResults: next });
@@ -422,7 +416,6 @@ return {
     changePiAgentExtensionPaths,
     changePiAgentCustomSkillPaths,
     changePiAgentCustomExtensionPaths,
-    changePiAgentMaxTurns,
     changePiAgentWebSearchMaxResults,
     changeBoardAssistantIntentSuggestionCount,
     changeEditSmartSuggestionsEnabled,

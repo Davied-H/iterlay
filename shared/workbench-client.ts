@@ -1,4 +1,5 @@
-import type { SiteIconResult } from "./canvas-link.js";
+import type { LinkBrowserFrame, LinkBrowserInput, LinkBrowserSize } from "./link-browser.js";
+import type { SiteIconResult, SitePreviewCheck } from "./canvas-link.js";
 import type { CanvasNodeWriteInput, BoardCanvasNode } from "./contracts/board.js";
 import type { CodingAgentId, CodingAgentIntegrationStatus } from "./agent-integration.js";
 import type { AgentContext, AgentCreativeSession, AgentHandoffInput, AgentHandoffResult, AgentSelectionInput, AgentSessionTaskInput, CreateAgentSessionInput } from "./agent-workflow.js";
@@ -152,6 +153,11 @@ export function createWorkbenchClient(transport: WorkbenchTransport) {
     getAgentSession: (id: string) => transport.invoke(WORKBENCH_COMMANDS.getAgentSession, id) as Promise<AgentCreativeSession>,
     recordAgentSessionTask: (input: AgentSessionTaskInput) => transport.invoke(WORKBENCH_COMMANDS.recordAgentSessionTask, input) as Promise<void>,
     handoffToAgent: (input: AgentHandoffInput) => transport.invoke("agent-workflow:handoff", input) as Promise<AgentHandoffResult>,
+    createLinkBrowser: (url: string, size: LinkBrowserSize) => transport.invoke("links:browser:create", url, size) as Promise<{ id: string }>,
+    getLinkBrowserFrame: (id: string, sequence: number, size: LinkBrowserSize, active: boolean) => transport.invoke("links:browser:frame", id, sequence, size, active) as Promise<LinkBrowserFrame>,
+    inputLinkBrowser: (id: string, input: LinkBrowserInput) => transport.invoke("links:browser:input", id, input) as Promise<void>,
+    closeLinkBrowser: (id: string) => transport.invoke("links:browser:close", id) as Promise<void>,
+    checkSitePreview: (url: string, parentOrigin: string) => transport.invoke("links:preview-check", url, parentOrigin) as Promise<SitePreviewCheck>,
     getSiteIcon: (url: string) => transport.invoke("links:icon", url) as Promise<SiteIconResult>,
     listTemplates: () => transport.invoke("templates:list") as Promise<SceneTemplateData[]>,
     getTemplate: (id: string) => transport.invoke("templates:get", id) as Promise<SceneTemplateData>,
@@ -398,6 +404,8 @@ export function createWorkbenchClient(transport: WorkbenchTransport) {
   summarizeCreationTitle: (messages: Array<{ role: string; content: string }>) =>
     transport.invoke("creation:title:summarize", messages) as Promise<string>,
   listCreationSessions: () => transport.invoke("creation:sessions:list") as Promise<CreationSession[]>,
+  listCreationAgentModels: (agent: import("./creation-agent.js").ExternalCreationAgentId) => transport.invoke("creation:agents:models", agent) as Promise<import("./creation-agent.js").CreationAgentModel[]>,
+  listCreationAgents: () => transport.invoke("creation:agents:list") as Promise<import("./creation-agent.js").CreationAgentStatus[]>,
   saveCreationSession: (session: CreationSession) =>
     transport.invoke("creation:sessions:save", session) as Promise<CreationSession>,
   presentCreationArtifact: (conversationId: string, artifact: CreationArtifact) =>
@@ -586,7 +594,7 @@ export function createWorkbenchClient(transport: WorkbenchTransport) {
     transport.invoke(COMIC_DRAMA_BOARD_SNAPSHOT_CHANNEL, boardId) as Promise<ComicDramaBoardSnapshot>,
   applyComicDramaMutationPlan: (plan: BoardMutationPlan) =>
     transport.invoke(COMIC_DRAMA_APPLY_MUTATION_PLAN_CHANNEL, plan) as Promise<BoardMutationResult>,
-  createBoard: (name?: string) => transport.invoke(WORKBENCH_COMMANDS.createBoard, name) as Promise<BoardData>,
+  createBoard: (name?: string, draft?: boolean) => transport.invoke(WORKBENCH_COMMANDS.createBoard, name, draft) as Promise<BoardData>,
   createComicDramaProject: (input: import("./types.js").ComicDramaProjectCreateInput) =>
     transport.invoke("boards:createComicDramaProject", input) as Promise<import("./types.js").ComicDramaProjectCreateResult>,
   saveBoard: (payload: BoardSavePayload) => transport.invoke("boards:save", payload) as Promise<BoardSummary>,
@@ -655,7 +663,7 @@ export function createWorkbenchClient(transport: WorkbenchTransport) {
   appendBoardNodeVersions: (id: string, nodeId: string, versions: BoardNodeVersion[]) =>
     transport.invoke(WORKBENCH_COMMANDS.appendBoardNodeVersions, id, nodeId, versions) as Promise<{ ok: boolean }>,
   getBoardsState: () => transport.invoke(WORKBENCH_COMMANDS.getBoardsState) as Promise<{ lastOpenedBoardId?: string }>,
-  setLastOpenedBoard: (id: string) => transport.invoke("boards:setLastOpened", id) as Promise<{ ok: boolean }>,
+  setLastOpenedBoard: (id: string, previousId?: string) => transport.invoke("boards:setLastOpened", id, previousId) as Promise<{ ok: boolean }>,
   exportBoard: (id: string) => transport.invoke("boards:export", id) as Promise<{ ok: boolean; path?: string }>,
   importBoard: () => transport.invoke("boards:import") as Promise<BoardSummary | null>,
   importBoardData: (data: ArrayBuffer) => transport.invoke("boards:importData", data) as Promise<BoardSummary>,
@@ -667,6 +675,10 @@ export function createWorkbenchClient(transport: WorkbenchTransport) {
     transport.invoke("assets:detail", boardId, nodeId) as Promise<AssetDetailData>,
   getJobPrompt: (jobId: string) => transport.invoke("assets:jobPrompt", jobId) as Promise<JobPromptInfo>,
   listComments: () => transport.invoke("comments:list") as Promise<AssetComment[]>,
+  exportComments: (boardId: string) =>
+    transport.invoke("comments:export", boardId) as Promise<{ ok: boolean; path?: string }>,
+  importCommentsData: (boardId: string, data: ArrayBuffer) =>
+    transport.invoke("comments:importData", boardId, data) as Promise<import("./comment-transfer.js").CommentImportResult>,
   addComment: (imagePath: string, text: string, position?: AssetComment["position"]) =>
     transport.invoke("comments:add", imagePath, text, position) as Promise<AssetComment>,
   updateCommentPosition: (id: string, position: NonNullable<AssetComment["position"]>) =>

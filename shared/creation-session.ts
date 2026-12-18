@@ -39,6 +39,7 @@ export type CreationEvent =
   | { id: string; kind: "interaction"; runId: string; status: "requested" | "resolved"; label: string; at: string };
 
 export interface CreationSessionMessage {
+  contextGeneration?: number;
   id: string;
   role: "user" | "assistant" | "error" | "result";
   content: string;
@@ -47,6 +48,7 @@ export interface CreationSessionMessage {
   confirmed?: boolean;
   toolCalls?: AssistantToolCall[];
   reasoningSummary?: string;
+  processSegments?: import("./assistant-flow.js").AssistantProcessSegment[];
   activitySteps?: string[];
   artifactIds?: string[];
   mediaType?: "image" | "video";
@@ -55,7 +57,12 @@ export interface CreationSessionMessage {
 }
 
 export interface CreationSession {
+  assistantMode?: import("./assistant-mode.js").AssistantMode;
+  contextGeneration?: number;
   id: string;
+  agentRuntime?: import("./creation-agent.js").CreationAgentId;
+  agentModel?: string;
+  textProviderId?: string;
   title: string;
   titleSource?: "auto" | "manual";
   projectId?: string;

@@ -3,6 +3,7 @@ import { useUiText } from "@/i18n";
 import { getImageWorkbenchApi, getWorkbenchErrorMessage } from "@/lib/image-workbench-api";
 import type { ScreenAccessPolicy, ScreenAccessStatus } from "@shared/screen-access";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { SettingsGroup, SettingsRow } from "./SettingsPrimitives";
 
 export function AssistantPermissionsSettings(): React.ReactElement {
@@ -31,9 +32,9 @@ export function AssistantPermissionsSettings(): React.ReactElement {
   return <div className="col-span-full overflow-y-auto p-6" aria-label={uiText("助手权限设置")}>
     <SettingsGroup title={uiText("屏幕访问")}>
       <SettingsRow title={uiText("查看当前屏幕")} description={uiText("助手需要查看屏幕时获取一张截图，用于当前对话模型分析。")}
-        control={<select aria-label={uiText("屏幕访问策略")} className="rounded-md border border-input bg-background px-3 py-2 text-sm" value={status?.policy ?? "ask"} disabled={!status || saving} onChange={(event) => void changePolicy(event.target.value as ScreenAccessPolicy)}>
+        control={<NativeSelect aria-label={uiText("屏幕访问策略")} value={status?.policy ?? "ask"} disabled={!status || saving} onChange={(event) => void changePolicy(event.target.value as ScreenAccessPolicy)}>
           <option value="ask">{uiText("每次询问")}</option><option value="allow">{uiText("始终允许")}</option><option value="deny">{uiText("不允许")}</option>
-        </select>} />
+        </NativeSelect>} />
       <SettingsRow title={uiText("授权管理")} description={uiText("改为“每次询问”可撤销持续授权；改为“不允许”后，后续请求不会获取屏幕。已发送给模型的内容无法收回。")}/>
       {status?.platform === "darwin" ? <SettingsRow title={uiText("系统屏幕录制权限")}
         description={uiText(status.systemPermission === "granted" ? "系统已允许屏幕访问。" : "还需要在 macOS 系统设置中允许 Iterlay 录制屏幕。")}

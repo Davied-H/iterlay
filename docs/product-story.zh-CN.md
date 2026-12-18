@@ -27,8 +27,6 @@ Iterlay 是免费开源的 AI 创作 App。生成图片、修改细节、制作�
 
 </div>
 
-![Iterlay 当前工作台：FIELD 音箱的创作简报、橙色主图、绿色配色版本、户外场景和品牌海报集中在同一张画板](../docs/assets/readme/field-canvas.webp)
-
 一台音箱，从产品主图到配色探索、户外场景与品牌海报。**参考、尝试和结果，都留在同一个创作空间里。**
 
 本例由 Codex 通过 Iterlay CLI 调用 App 已配置的模型完成，截图来自当前网页工作台。查看[示例素材、提示词与制作说明](../docs/readme-example.md)。

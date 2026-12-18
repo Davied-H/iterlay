@@ -68,6 +68,7 @@ export class CommentStore {
       const existing = await this.read();
       const incoming: AssetComment[] = comments.map((comment) => ({
         id: crypto.randomUUID(),
+        transferId: comment.transferId ?? comment.id,
         imagePath: comment.imagePath,
         text: comment.text,
         createdAt: comment.createdAt || new Date().toISOString(),
@@ -76,6 +77,29 @@ export class CommentStore {
           : {})
       }));
       await this.write([...existing, ...incoming]);
+    });
+  }
+
+  /** 独立评论导入在同一个写队列中去重，避免重复点击或并发导入产生副本。 */
+  async importUnique(comments: AssetComment[]): Promise<{ imported: number; duplicates: number }> {
+    return this.mutations.run(async () => {
+      const existing = await this.read();
+      const identities = new Set(existing.map(comment => JSON.stringify([comment.imagePath, comment.transferId ?? comment.id])));
+      // 兼容旧版画板包：旧导入没有保存来源 id，但保留了正文和时间。
+      const contents = new Set(existing.map(comment => JSON.stringify([comment.imagePath, comment.text, comment.createdAt])));
+      let imported = 0;
+      let duplicates = 0;
+      for (const comment of comments) {
+        const identity = JSON.stringify([comment.imagePath, comment.transferId ?? comment.id]);
+        const content = JSON.stringify([comment.imagePath, comment.text, comment.createdAt]);
+        if (identities.has(identity) || contents.has(content)) { duplicates += 1; continue; }
+        identities.add(identity);
+        contents.add(content);
+        existing.push({ ...comment, id: crypto.randomUUID(), transferId: comment.transferId ?? comment.id });
+        imported += 1;
+      }
+      if (imported > 0) await this.write(existing);
+      return { imported, duplicates };
     });
   }
 

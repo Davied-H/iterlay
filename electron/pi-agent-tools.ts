@@ -40,6 +40,7 @@ const SEQUENTIAL_TOOLS = new Set([
 
 export interface IterlayAgentToolOptions {
   boardId?: string;
+  imageSelection?: { providerId: string; model: string };
   preserveView?: boolean;
   referenceImagePaths?: string[];
   referenceNodeIds?: string[];
@@ -69,6 +70,9 @@ export function createIterlayAgentTools(
           args = { ...args,
             ...(options.referenceImagePaths?.length ? { referenceImagePaths: options.referenceImagePaths } : {}),
             ...(options.referenceNodeIds?.length ? { referenceNodeIds: options.referenceNodeIds } : {}) };
+        }
+        if ((name === "generate_image" || name === "edit_image") && options.imageSelection) {
+          args = { ...args, providerId: options.imageSelection.providerId, model: options.imageSelection.model };
         }
         assertBoardScope(name, args, options.boardId);
         const result = await callBridge(userDataPath, name, options.preserveView ? { ...args, preserveView: true } : args);

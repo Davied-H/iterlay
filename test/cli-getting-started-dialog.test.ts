@@ -127,7 +127,7 @@ describe("CLI getting-started dialog", () => {
     await click("下一步"); await click("下一步");
     await click("生成第一张图"); await click("复制生成任务");
     const prompt = f.writeText.mock.calls.at(-1)![0] as string;
-    expect(prompt).toMatch(/^\/using-iterlay/u); expect(prompt).toContain("不再询问是否开始");
+    expect(prompt).toMatch(/^\/iterlay-cli/u); expect(prompt).toContain("不再询问是否开始");
     expect(document.body.textContent).not.toContain("会话已连接"); expect(api.generateImage).not.toHaveBeenCalled();
   });
 

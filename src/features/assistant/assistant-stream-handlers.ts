@@ -74,12 +74,13 @@ export function createAssistantStreamHandlers({
     },
     onError: (message) => {
       if (assistantRequestVersionRef.current !== requestVersion) return;
+      const background = assistantBackgroundRequestRef.current;
       setAssistantMessages((current) => current.map((item) => (
         item.id === assistantMessageId
           ? {
             ...settleFailedAssistantMessage(item, message),
             toolCalls: settleAssistantToolCalls(item.toolCalls, "error"),
-            receipt: {
+            receipt: background ? undefined : {
               label: t("assistant.retry.checkState"),
               actions: [{
                 label: t("assistant.retry.edit"),

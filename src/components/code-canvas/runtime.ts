@@ -1,3 +1,5 @@
+import { CANVAS_CODE_LIMIT } from "../../../shared/code-canvas";
+import { installSandboxStorage } from "./sandbox-storage";
 import { installSandboxConsole, serializeConsoleValue } from "./sandbox-console";
 // Runs only inside an opaque-origin iframe. Never import application APIs here.
 import * as React from 'react';
@@ -6,12 +8,13 @@ import * as Vue from 'vue/dist/vue.esm-bundler.js';
 import { transform } from '@babel/standalone';
 // Browser build avoids Node filesystem dependencies.
 import { parse, compileScript } from '@vue/compiler-sfc/dist/compiler-sfc.esm-browser.js';
+installSandboxStorage(window);
 const post = (type: string, message = '') => parent.postMessage({ source: 'iterlay-code-sandbox', type, message: message.slice(0, 4000) }, '*');
 installSandboxConsole(entry => parent.postMessage({ source: 'iterlay-code-sandbox', type: 'console', ...entry }, '*'));
 window.addEventListener('error', event => post('error', event.message));
 window.addEventListener('unhandledrejection', event => post('error', String(event.reason)));
 function evaluate(code: string) {
-  const compiled = transform(code, { filename: 'Canvas.jsx', presets: [['react', { runtime: 'classic' }]], plugins: ['transform-modules-commonjs'] })?.code ?? '';
+  const compiled = transform(code, { filename: 'Canvas.tsx', presets: [['typescript', { allExtensions: true, isTSX: true }], ['react', { runtime: 'classic' }]], plugins: ['transform-modules-commonjs'] })?.code ?? '';
   const exports: Record<string, unknown> = {};
   const module = { exports };
   const require = (name: string) => {
@@ -34,7 +37,7 @@ window.addEventListener('message', event => {
   }
   if (started) return;
   const { code, framework } = event.data;
-  if (typeof code !== 'string' || code.length > 100_000 || !['html', 'react', 'vue'].includes(framework)) return;
+  if (typeof code !== 'string' || code.length > CANVAS_CODE_LIMIT || !['html', 'react', 'vue'].includes(framework)) return;
   started = true;
   try {
     if (framework === 'html') {

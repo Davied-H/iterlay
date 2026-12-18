@@ -11,6 +11,7 @@ import type { GenerateImageInput } from "../shared/types";
 import { MAX_INLINE_MEDIA_BYTES } from "../shared/media-import";
 import { createMainWorkbenchApi, type WorkspaceApi } from "../electron/application/workbench-api";
 import { startLocalApi } from "../electron/local-api";
+import { WorkspaceCommands } from "../electron/application/workspace-commands";
 import { AssetStore } from "../electron/storage/asset-store";
 import { workspaceFixture } from "./helpers/workspace-fixture";
 
@@ -86,6 +87,49 @@ afterEach(() => { stop?.(); stop = undefined; });
 afterAll(async () => { await rm(directory, { recursive: true, force: true }); });
 
 describe("CLI media imports through the real local API", () => {
+  it("两个连续参考图生成复用同一上传节点", async () => {
+    await runCli("image", "generate", "--prompt", "first", "--board", "board", "--reference", imagePath);
+    await runCli("image", "generate", "--prompt", "second", "--board", "board", "--reference", imagePath);
+    expect(fixture.mocks.generateImage).toHaveBeenCalledTimes(2);
+    expect(fixture.mocks.importUploadedImage).toHaveBeenCalledOnce();
+    const uploads = fixture.mocks.appendBoardNodes.mock.calls.flatMap(([, nodes]) => nodes as Record<string, unknown>[]).filter(node => node.source === "upload");
+    expect(uploads).toHaveLength(1);
+  });
+
+  it("并发任务引用同一新图片也只创建一个上传节点", async () => {
+    await Promise.all(["first", "second"].map(prompt => runCli("image", "generate", "--prompt", prompt, "--board", "board", "--reference", imagePath)));
+    expect(fixture.mocks.generateImage).toHaveBeenCalledTimes(2);
+    expect(fixture.mocks.importUploadedImage).toHaveBeenCalledOnce();
+  });
+
+  it.each(["generate", "edit"])("%s 使用生成结果的导出副本时复用画板原图", async action => {
+    const [existingPath] = await store.saveOutputs("existing", [{ bytes: pngBytes, mimeType: "image/png" }]);
+    fixture.mocks.getBoard.mockResolvedValue({ id: "board", nodes: [{ id: "existing", imagePath: existingPath, source: "generated", x: 0, y: 0 }], revision: 1 });
+    const calls = vi.spyOn(WorkspaceCommands.prototype, "call");
+    await runCli("image", action, "--prompt", "new composition", "--board", "board", action === "edit" ? "--input" : "--reference", imagePath);
+    const operations = calls.mock.calls.map(([name]) => name);
+    calls.mockRestore();
+    expect(operations.filter(name => name === "import_image")).toHaveLength(0);
+    expect(fixture.mocks.generateImage).toHaveBeenCalledOnce();
+    expect(fixture.mocks.importUploadedImage.mock.calls.length).toBe(0);
+    const input = fixture.mocks.generateImage.mock.calls[0][0] as GenerateImageInput;
+    if (action === "edit") expect(fixture.mocks.appendBoardNodeVersions).toHaveBeenCalledWith("board", "existing", expect.any(Array));
+    expect(fixture.mocks.readAssetDataUrl).toHaveBeenCalledWith(existingPath);
+    expect(Buffer.from(input.referenceImages[0].dataBase64, "base64")).toEqual(pngBytes);
+  });
+
+  it("直接引用画板受管路径时不提交导入请求", async () => {
+    fixture.mocks.getBoard.mockResolvedValue({ id: "board", nodes: [{ id: "existing", imagePath, source: "upload", x: 0, y: 0 }], revision: 1 });
+    fixture.mocks.readAssetDataUrl.mockImplementation(async file => file === imagePath ? `data:image/png;base64,${pngBytes.toString("base64")}` : store.readManagedDataUrl(file as string));
+    const calls = vi.spyOn(WorkspaceCommands.prototype, "call");
+    await runCli("image", "generate", "--prompt", "reuse existing", "--board", "board", "--reference", imagePath);
+    const operations = calls.mock.calls.map(([name]) => name);
+    calls.mockRestore();
+    expect(operations.filter(name => name === "import_image")).toHaveLength(0);
+    expect(fixture.mocks.importUploadedImage.mock.calls.length).toBe(0);
+    expect(fixture.mocks.generateImage).toHaveBeenCalledOnce();
+  });
+
   it.each(["generate", "edit"])("imports a large PNG for image %s without changing its bytes", async (action) => {
     expect(pngBytes.length).toBeGreaterThan(256 * 1024);
     const run = await runCli("image", action, "--prompt", "preserve the subject", "--board", "board",

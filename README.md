@@ -1,43 +1,44 @@
 # Iterlay
 
-A free, open-source AI creative workspace. Generate, edit, and organize images and videos on one canvas, or let a coding agent operate it through the CLI. Boards and assets stay on your computer; your chosen model provider bills model usage.
+免费开源的 AI 创作工具，在一张画布上生成、编辑和整理图片与视频，也可以通过 CLI 交给 Coding Agent 操作。画板与素材保存在本机，模型调用由你选择的供应商计费。
 
-[中文](README.zh-CN.md) · [Website](https://davied-h.github.io/iterlay/en/) · [Download](https://github.com/Davied-H/iterlay/releases)
+[English](README.en.md) · [官网](https://davied-h.github.io/iterlay/zh/) · [下载安装包](https://github.com/Davied-H/iterlay/releases)
 
-## Quick install with a coding agent
+![Iterlay 桌面 App：在同一画板中整理现代咖啡品牌海报](docs/assets/readme/iterlay-desktop.png)
 
-Paste this into Codex, Claude Code, or another coding agent:
+## 通过 Coding Agent 快速安装
+
+把下面这段话发给 Codex、Claude Code 或其他 Coding Agent：
 
 ```text
-Install Iterlay for me: https://github.com/Davied-H/iterlay
-Read README.md and cli/README.md first. Check my OS and existing installation.
-On a desktop, download the App installer matching my OS and architecture from Releases,
-then run iterlay add --agent <current agent ID> to install the using-iterlay Skill.
-If no matching installer exists, or I only need the CLI, follow the source installation
-under “Install only the CLI”. Check the CLI, Skill, and connection when done.
-Report missing model configuration without generating any images automatically.
+帮我安装 Iterlay：https://github.com/Davied-H/iterlay
+先读取 README 和 cli/README.md，检查当前系统与已有安装。
+有桌面环境时，下载 Releases 中适合当前系统和架构的 App 安装包，
+安装后运行 iterlay add --agent <当前 Agent 的 ID> 安装 iterlay-cli Skill。
+没有对应安装包或只需要 CLI 时，按 README 的「仅安装 CLI」从源码安装。
+完成后检查 CLI、Skill 和连接状态；缺少模型配置时告诉我需要补什么，不自动生成图片。
 ```
 
-After installation, invoke `$using-iterlay` in Codex or `/using-iterlay` in Claude Code, then describe the assets you want to generate, edit, or export.
+装好后，Codex 输入 `$iterlay-cli`，Claude Code 输入 `/iterlay-cli`，再描述要生成、修改或导出的素材。
 
-## Manual installation
+## 手动安装
 
-1. Download the installer matching your OS and architecture from [Releases](https://github.com/Davied-H/iterlay/releases), install it, and open Iterlay. Supported downloads depend on the published assets.
-2. Add a provider, API key, and model in Settings, or authorize a Codex account.
-3. Create a board, import a reference or enter a prompt, and start creating.
+1. 从 [Releases](https://github.com/Davied-H/iterlay/releases) 下载适合系统和架构的安装包，安装并打开 Iterlay。可用平台以发布附件为准。
+2. 在设置中添加模型供应商、API Key 和模型，或使用 Codex 账号授权。
+3. 创建画板，导入参考图或输入提示词，开始生成和编辑。
 
-To connect a coding agent, install its Skill in **Settings → Coding Agent**, or run:
+需要连接 Coding Agent 时，在 **设置 → Coding Agent** 安装 Skill，或在终端运行：
 
 ```bash
 npx iterlay add --agent codex
-# For Claude Code: npx iterlay add --agent claude-code
+# Claude Code 用户改用：npx iterlay add --agent claude-code
 ```
 
-The App installs its bundled CLI on first launch. Reopen an existing terminal if needed. The Skill installation command requires Node.js 22.12+.
+App 首次启动会自动安装随包 CLI，旧终端可能需要重开。安装 Skill 的命令需要 Node.js 22.12+。
 
-## Install only the CLI
+## 仅安装 CLI
 
-Use the terminal or a headless server without the App or Electron. Requires Git, Node.js **22.12+**, and npm. The standalone runtime has not yet been published to npm; build from source containing this feature:
+不需要 App 或 Electron，适用于终端和无桌面服务器。需要 Git、Node.js **22.12+** 和 npm。当前独立运行能力尚未发布到 npm，请从包含此功能的源码构建：
 
 ```bash
 git clone https://github.com/Davied-H/iterlay.git
@@ -48,33 +49,30 @@ npm install -g ./cli
 iterlay status --standalone --json
 ```
 
-Installing from a local directory links to the source, so keep that directory. Configure an image model, then generate an image (set `OPENAI_API_KEY` locally first):
+本地目录安装会链接到源码，请保留该目录。配置图片模型后即可生成（先在本机设置 `OPENAI_API_KEY` 环境变量）：
 
 ```bash
 iterlay providers set --standalone --kind image --provider images \
   --base-url https://api.openai.com --model gpt-image-1 \
   --api-key-env OPENAI_API_KEY --default --json
-iterlay image generate --standalone --prompt "A minimalist coffee cup illustration" --out ./cup.png --json
+iterlay image generate --standalone --prompt "极简咖啡杯插画" --out ./cup.png --json
 ```
 
-Run `iterlay add --agent codex` to install the Skill. Standalone mode uses a separate workspace; App configuration, credentials, and boards do not sync automatically. Use `--standalone` to select it explicitly. See the [standalone guide (Chinese)](docs/cli-standalone.md) and [CLI reference (Chinese)](cli/README.md) for hosting, tarball installation, and more commands.
+CLI 可用 `iterlay add --agent codex` 安装 Skill。独立模式使用单独的工作区，不会自动同步 App 的配置、授权和画板；`--standalone` 可明确指定此模式。后台托管、打包安装与更多命令见 [独立运行指南](docs/cli-standalone.md) 和 [CLI 文档](cli/README.md)。
 
-## Implemented features
+## 已开发功能
 
-These features are implemented in the current source. Older installers may differ, and generation capabilities depend on your provider and model.
+以下为当前源码已实现的功能，旧安装包可能尚未包含；生成能力取决于所选供应商与模型。
 
-| Area | Available features |
+| 分类 | 主要功能 |
 | --- | --- |
-| Canvas and boards | Infinite canvas, image/text/video nodes, groups and connections, layouts, board search, undo/redo, autosave, and trash |
-| Image generation and editing | Text-to-image, references, natural-language edits, annotation/mask briefs, image versions, and slider comparison |
-| Image formats and delivery | Preserve originals; locally export PNG/JPEG/WebP with scaling, cropping, or padding; retry delivery separately; SVG/GIF require real generation verification |
-| Video | Text-to-video, image-to-video, model-dependent first/last frames, remix and extension, task tracking, sequence editing, and MP4 export |
-| Templates | Create, organize, import/export, extract templates from images, and compose prompts with references |
-| Assets | Asset library, cross-board organization, slicing, individual/ZIP export, `.itb` board import/export, static and animated sticker exports |
-| Coding agents and CLI | Install Skills, generate/edit, manage boards/templates/assets, inspect tasks, JSON output, standalone Node backend, and server operation |
-| Models and settings | Multiple providers, API keys and Codex authorization, local storage, English/Chinese interface, and themes |
-| Experimental extensions | Tool plugins, short-drama assistant, image reconstruction, and layer/PSD export |
+| 画板 | 无限画布，图片、文字、便签、链接和 Canvas 节点，连线布局，多画板管理与自动保存 |
+| 图片 | AI 生成与编辑，参考图、蒙版、版本对比，原图保留与本地尺寸、格式处理 |
+| 视频 | 文生视频、图生视频，任务跟踪，序列编辑与 MP4 导出 |
+| 素材 | 素材库与模板，切图，图片、ZIP 和画板包导入导出 |
+| Coding Agent | 通过 CLI 与 Codex、Claude Code 协作，生成、编辑和管理画板，支持独立后台 |
+| 设置与扩展 | 多模型供应商，本地存储，中英文与主题，工具插件及实验功能 |
 
-Read more: [Detailed features](docs/features.en.md) · [Usage and FAQ](docs/usage.en.md) · [Creative workflow and examples](docs/creative-workflow.en.md) · [Product story](docs/product-story.en.md) · [Development and packaging](docs/development.md) · [Community and license](docs/community.en.md)
+详细说明：[完整功能清单](docs/features.zh-CN.md) · [使用与常见问题](docs/usage.zh-CN.md) · [创作流程与案例](docs/creative-workflow.zh-CN.md) · [产品故事](docs/product-story.zh-CN.md) · [开发与打包](docs/development.zh-CN.md) · [社区与许可证](docs/community.zh-CN.md)
 
-[MIT License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[MIT 许可证](LICENSE) · [第三方说明](THIRD_PARTY_NOTICES.md)

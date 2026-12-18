@@ -13,6 +13,7 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { getImageWorkbenchApi, getWorkbenchErrorMessage } from "@/lib/image-workbench-api";
@@ -21,6 +22,13 @@ import { SettingsGroup, SettingsPageHeader, SettingsRow } from "./SettingsPrimit
 import "./pi-agent-settings.css";
 
 type PiAgentPanelTab = "permissions" | "overview" | "tools" | "assistant-skills" | "skills" | "extensions" | "logs";
+
+const capabilityGroups: Array<{ id: string; label: string; defaultTab: PiAgentPanelTab; tabs: PiAgentPanelTab[] }> = [
+  { id: "general", label: "常规设置", defaultTab: "overview", tabs: ["overview"] },
+  { id: "actions", label: "操作与权限", defaultTab: "tools", tabs: ["tools", "permissions"] },
+  { id: "guides", label: "指南与扩展", defaultTab: "assistant-skills", tabs: ["assistant-skills", "skills", "extensions"] },
+  { id: "logs", label: "执行记录", defaultTab: "logs", tabs: ["logs"] }
+];
 
 interface PiAgentCatalogItem {
   id: string;
@@ -48,7 +56,6 @@ export function PiAgentSettingsPanel({
   extensionPaths,
   customSkillPaths,
   customExtensionPaths,
-  maxTurns,
   webSearchMaxResults,
   onEnabledChange,
   onConfigureModel,
@@ -58,7 +65,6 @@ export function PiAgentSettingsPanel({
   onExtensionPathsChange,
   onCustomSkillPathsChange,
   onCustomExtensionPathsChange,
-  onMaxTurnsChange,
   onWebSearchMaxResultsChange,
   onRefresh,
   onEditAssistantSkill,
@@ -79,7 +85,6 @@ export function PiAgentSettingsPanel({
   extensionPaths: string[];
   customSkillPaths: string[];
   customExtensionPaths: string[];
-  maxTurns: number;
   webSearchMaxResults: number;
   onEnabledChange: (value: boolean) => void;
   onConfigureModel?: () => void;
@@ -89,7 +94,6 @@ export function PiAgentSettingsPanel({
   onExtensionPathsChange: (value: string[]) => void;
   onCustomSkillPathsChange: (value: string[]) => void;
   onCustomExtensionPathsChange: (value: string[]) => void;
-  onMaxTurnsChange: (value: number) => void;
   onWebSearchMaxResultsChange: (value: number) => void;
   onRefresh: () => void;
   onEditAssistantSkill: (id: string) => void;
@@ -110,6 +114,14 @@ export function PiAgentSettingsPanel({
   const [customExtensionPath, setCustomExtensionPath] = useState("");
   const [compactDetailOpen, setCompactDetailOpen] = useState(false);
   const pageSize = 8;
+  const activeGroup = capabilityGroups.find((group) => group.tabs.includes(tab))!;
+  const resourceTabs: Array<[PiAgentPanelTab, string, string]> = [
+    ["tools", "可执行操作", inventory ? String(inventory.builtinTools.length + inventory.iterlayTools.length) : "—"],
+    ["permissions", "屏幕访问", ""],
+    ["assistant-skills", "创作指南", String(assistantSkills.length)],
+    ["skills", "自定义指南", inventory ? String(inventory.skills.length) : "—"],
+    ["extensions", "高级扩展", inventory ? String(inventory.extensions.length) : "—"]
+  ];
 
   const toggle = (items: string[], value: string, next: boolean): string[] => next
     ? Array.from(new Set([...items, value]))
@@ -268,10 +280,10 @@ export function PiAgentSettingsPanel({
     <div className="pi-agent-settings">
       <SettingsPageHeader
         title={uiText("助手能力")}
-        description={uiText("让助手不只提供建议，还能按你的要求查找素材、生成图片和整理画板。")}
+        description={uiText("管理助手的操作权限、创作指南和任务偏好。")}
         actions={<>
-          <Button type="button" size="sm" variant="outline" title={uiText("刷新列表")} onClick={onRefresh}>
-            <RefreshCw className="h-3.5 w-3.5" />{uiText("刷新列表")}
+          <Button type="button" size="sm" variant="outline" title={uiText("刷新列表")} aria-label={uiText("刷新列表")} onClick={onRefresh}>
+            <RefreshCw className="h-3.5 w-3.5" /><span className="pi-refresh-label">{uiText("刷新列表")}</span>
           </Button>
         </>}
       />
@@ -280,42 +292,37 @@ export function PiAgentSettingsPanel({
         <div className="pi-agent-mode-row">
           <div className="pi-agent-mode-copy">
             <label id={`${modeId}-title`} htmlFor={modeId}>{uiText("允许助手执行操作")}</label>
-            <p id={`${modeId}-description`}>{uiText("关闭时只进行对话；开启后，助手可以使用你允许的操作完成任务。")}</p>
+            <p id={`${modeId}-description`}>{uiText(enabled
+              ? "仅使用已允许的操作，生成和重要修改仍需确认。"
+              : "关闭时只进行对话，已选操作会保留。")}</p>
           </div>
           <span className="pi-agent-mode-status">{uiText(!available ? "待配置" : enabled ? "已开启" : "仅对话")}</span>
           <Switch id={modeId} checked={enabled} disabled={!available && !enabled} onCheckedChange={onEnabledChange}
-            aria-labelledby={`${modeId}-title`} aria-describedby={`${modeId}-description ${modeId}-readiness`} />
+            aria-labelledby={`${modeId}-title`} aria-describedby={`${modeId}-description${!available ? ` ${modeId}-readiness` : ""}`} />
         </div>
-        <div id={`${modeId}-readiness`} className="pi-agent-mode-readiness" role="status">
-          <span>{!available ? uiText("对话模型尚未就绪，请先完成模型连接设置。")
-            : enabled ? uiText("已允许的操作会按需使用，生成和重要修改仍需确认。")
-            : uiText("操作清单会保留，开启后才会使用。")}</span>
-          {!available && onConfigureModel ? <Button type="button" variant="outline" size="sm" onClick={onConfigureModel}>{uiText("配置对话模型")}</Button> : null}
-        </div>
+        {!available ? <div id={`${modeId}-readiness`} className="pi-agent-mode-readiness" role="status">
+          <span>{uiText("对话模型尚未就绪，请先完成模型连接设置。")}</span>
+          {onConfigureModel ? <Button type="button" variant="outline" size="sm" onClick={onConfigureModel}>{uiText("配置对话模型")}</Button> : null}
+        </div> : null}
       </section>
       {resourceError ? <p className="border-b border-border/70 px-6 py-2 text-xs text-destructive">{resourceError}</p> : null}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <nav className="pi-resource-tabs" aria-label={uiText("助手能力分类")}>
-          {([
-            ["overview", "使用说明", ""],
-            ["permissions", "权限", ""],
-            ["tools", "可执行操作", inventory ? String(inventory.builtinTools.length + inventory.iterlayTools.length) : "—"],
-            ["assistant-skills", "创作指南", String(assistantSkills.length)],
-            ["skills", "自定义指南", inventory ? String(inventory.skills.length) : "—"],
-            ["extensions", "高级扩展", inventory ? String(inventory.extensions.length) : "—"],
-            ["logs", "执行记录", ""]
-          ] as Array<[PiAgentPanelTab, string, string]>).map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              aria-pressed={tab === value}
-            >
-              <span>{uiText(label)}</span>
-              {count ? <span className="text-[10px] tabular-nums opacity-65">{count}</span> : null}
+          {capabilityGroups.map((group) => (
+            <button key={group.id} type="button" aria-pressed={activeGroup.id === group.id}
+              onClick={() => { if (activeGroup.id !== group.id) setTab(group.defaultTab); }}>
+              {uiText(group.label)}
             </button>
           ))}
         </nav>
+        {activeGroup.tabs.length > 1 ? <nav className="pi-resource-subtabs" aria-label={uiText(activeGroup.label)}>
+          {resourceTabs.filter(([value]) => activeGroup.tabs.includes(value)).map(([value, label, count]) => (
+            <button key={value} type="button" onClick={() => setTab(value)} aria-pressed={tab === value}>
+              <span>{uiText(label)}</span>
+              {count ? <span className="pi-resource-count">{count}</span> : null}
+            </button>
+          ))}
+        </nav> : null}
 
         {tab !== "overview" && tab !== "permissions" ? <p className="pi-resource-intro">{uiText(tab === "tools"
           ? "选择助手可以执行的操作，关闭的操作不会被调用。"
@@ -327,14 +334,11 @@ export function PiAgentSettingsPanel({
         {tab === "permissions" ? <AssistantPermissionsSettings /> : tab === "logs" ? <div className="col-span-full overflow-y-auto p-6"><PiAgentLogPanel /></div> : tab === "overview" ? (
           <PiAgentOverview
             available={available}
-            enabled={enabled}
             model={model}
             toolCount={builtinTools.length + iterlayTools.length}
             skillCount={enabledSkillCount}
             extensionCount={enabledExtensionCount}
-            maxTurns={maxTurns}
             webSearchMaxResults={webSearchMaxResults}
-            onMaxTurnsChange={onMaxTurnsChange}
             onWebSearchMaxResultsChange={onWebSearchMaxResultsChange}
           />
         ) : (
@@ -490,44 +494,28 @@ export function PiAgentSettingsPanel({
 
 function PiAgentOverview({
   available,
-  enabled,
   model,
   toolCount,
   skillCount,
   extensionCount,
-  maxTurns,
   webSearchMaxResults,
-  onMaxTurnsChange,
   onWebSearchMaxResultsChange
 }: {
   available: boolean;
-  enabled: boolean;
   model?: string;
   toolCount: number;
   skillCount: number;
   extensionCount: number;
-  maxTurns: number;
   webSearchMaxResults: number;
-  onMaxTurnsChange: (value: number) => void;
   onWebSearchMaxResultsChange: (value: number) => void;
 }): React.ReactElement {
   const uiText = useUiText();
 
   return (
     <section className="pi-overview">
-      <div className="pi-overview-guide">
-        <h3>{uiText("开启后能帮你做什么？")}</h3>
-        <p>{uiText("在“可执行操作”中选择允许的能力，助手会根据任务按需使用。")}</p>
-        <ul>
-          <li><strong>{uiText("查找与理解")}</strong><span>{uiText("读取画板、查找素材，了解当前创作内容。")}</span></li>
-          <li><strong>{uiText("生成与修改")}</strong><span>{uiText("调用已配置的图片模型，生成图片或调整画面。")}</span></li>
-          <li><strong>{uiText("整理与交付")}</strong><span>{uiText("整理画板内容，导出你需要的结果。")}</span></li>
-        </ul>
-      </div>
       <dl className="pi-overview-summary">
         {[
-          ["当前状态", !available ? "等待配置模型" : enabled ? "可执行操作" : "仅提供建议"],
-          ["对话模型", model || "未选择"],
+          ["对话模型", !available ? "等待配置模型" : model || "未选择"],
           ["已允许的操作", uiText("{{ui:0}} 个", [toolCount])],
           ["自定义能力", uiText("{{ui:0}} 个指南 · {{ui:1}} 个扩展", [skillCount, extensionCount])]
         ].map(([label, value]) => (
@@ -540,32 +528,36 @@ function PiAgentOverview({
 
       <div className="pi-overview-body">
         <SettingsGroup title={uiText("任务设置")}>
-          <p className="pi-overview-description">{uiText("调整一次任务的处理次数和搜索参考数量。")}</p>
-          <PiAgentSettingRow
-            title={uiText("单次任务步数")}
-            description={uiText("一次任务最多进行多少轮处理，复杂任务可适当调高。")}
-          >
-            <PiAgentChoiceSelect label={uiText("单次任务步数")} value={maxTurns}
-              values={[4, 8, 12, 16, 20, 24]} unit={uiText("步")} onChange={onMaxTurnsChange} />
-          </PiAgentSettingRow>
           <PiAgentSettingRow
             title={uiText("搜索参考数量")}
-            description={uiText("每次搜索最多提供给助手的来源数量。")}
+            description={uiText("每次搜索提供给助手的来源上限。")}
           >
             <PiAgentChoiceSelect label={uiText("搜索参考数量")} value={webSearchMaxResults}
               values={[3, 5, 8, 10]} unit={uiText("条")} onChange={onWebSearchMaxResultsChange} />
           </PiAgentSettingRow>
         </SettingsGroup>
 
-        <aside className="pi-overview-aside">
-          <h3 className="text-sm font-semibold">{uiText("执行前你需要知道")}</h3>
-          <ul className="pi-permission-notes">
-            <li>{uiText("创作指南只影响工作方式，不会增加操作权限。")}</li>
-            <li>{uiText("自定义指南和高级扩展都是可选项。")}</li>
-            <li>{uiText("修改画板时，只操作当前画板。")}</li>
-            <li>{uiText("生成、覆盖、删除和导出会先向你确认。")}</li>
-          </ul>
-        </aside>
+        <details className="pi-overview-help">
+          <summary><span>{uiText("使用说明与执行规则")}</span><ChevronDown aria-hidden="true" /></summary>
+          <div className="pi-overview-help-content">
+            <div className="pi-overview-guide">
+              <h3>{uiText("开启后能帮你做什么？")}</h3>
+              <p>{uiText("在“可执行操作”中选择允许的能力，助手会根据任务按需使用。")}</p>
+              <ul>
+                <li><strong>{uiText("查找与理解")}</strong><span>{uiText("读取画板、查找素材，了解当前创作内容。")}</span></li>
+                <li><strong>{uiText("生成与修改")}</strong><span>{uiText("调用已配置的图片模型，生成图片或调整画面。")}</span></li>
+                <li><strong>{uiText("整理与交付")}</strong><span>{uiText("整理画板内容，导出你需要的结果。")}</span></li>
+              </ul>
+            </div>
+            <h3>{uiText("执行前你需要知道")}</h3>
+            <ul className="pi-permission-notes">
+              <li>{uiText("创作指南只影响工作方式，不会增加操作权限。")}</li>
+              <li>{uiText("自定义指南和高级扩展都是可选项。")}</li>
+              <li>{uiText("修改画板时，只操作当前画板。")}</li>
+              <li>{uiText("生成、覆盖、删除和导出会先向你确认。")}</li>
+            </ul>
+          </div>
+        </details>
       </div>
     </section>
   );
@@ -783,13 +775,10 @@ function PiAgentSettingRow({
 function PiAgentChoiceSelect({ label, value, values, unit, onChange }: {
   label: string; value: number; values: number[]; unit: string; onChange: (value: number) => void;
 }): React.ReactElement {
-  return <div className="pi-task-select">
-    <select aria-label={label} value={value} onChange={(event) => {
+  return <NativeSelect containerClassName="pi-task-select" className="h-8 w-full" aria-label={label} value={value} onChange={(event) => {
       const next = Number(event.target.value);
       if (values.includes(next)) onChange(next);
     }}>
       {values.map((option) => <option key={option} value={option}>{option} {unit}</option>)}
-    </select>
-    <ChevronDown aria-hidden="true" />
-  </div>;
+  </NativeSelect>;
 }

@@ -20,6 +20,51 @@ describe("BoardStore", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it("新建空画板只调整视口，切换或重启后不保留，也不进入回收站", async () => {
+    const store = new BoardStore(dir);
+    const existing = await store.createBoard();
+    const draft = await store.createBoard(undefined, true);
+    await store.setLastOpenedBoardId(draft.id, existing.id);
+    const { summary } = await store.saveBoardWithSummary({
+      id: draft.id, nodes: [], viewport: { x: 5, y: 9, zoom: 2 }
+    });
+    expect(summary.draft).toBe(true);
+    expect((await store.listSummaries()).map(item => item.id)).toEqual([existing.id]);
+    expect(await new BoardStore(dir).getBoard(draft.id)).toBeNull();
+    await store.setLastOpenedBoardId(existing.id, draft.id);
+    expect(await store.getBoard(draft.id)).toBeNull();
+    expect(await store.listTrashedBoards(3)).toEqual([]);
+    expect((await store.createBoard(undefined, true)).name).toBe(draft.name);
+  });
+
+  it("新画板清空后回到草稿状态，已切走过的画板清空后仍保留", async () => {
+    const store = new BoardStore(dir);
+    const first = await store.createBoard(undefined, true);
+    const second = await store.createBoard(undefined, true);
+    for (const board of [first, second]) {
+      await store.saveBoard({ id: board.id, nodes: [{ id: "t", type: "text", text: "说明", x: 0, y: 0 }] });
+    }
+    await store.setLastOpenedBoardId(second.id, first.id);
+    await store.saveBoard({ id: first.id, nodes: [] });
+    const result = await store.saveBoardWithSummary({ id: second.id, nodes: [] });
+    expect(result.summary.draft).toBe(true);
+    expect((await new BoardStore(dir).listBoards()).map(board => board.id)).toEqual([first.id]);
+  });
+
+  it("新画板加入文字就保存，切换后仍可读取", async () => {
+    const store = new BoardStore(dir);
+    const existing = await store.createBoard();
+    const draft = await store.createBoard(undefined, true);
+    await store.setLastOpenedBoardId(draft.id);
+    const { summary } = await store.saveBoardWithSummary({
+      id: draft.id, expectedRevision: 0, nodes: [{ id: "t", type: "text", text: "说明", x: 0, y: 0 }]
+    });
+    expect(summary.draft).toBeUndefined();
+    expect(await store.listSummaries()).toHaveLength(2);
+    await store.setLastOpenedBoardId(existing.id, draft.id);
+    expect((await new BoardStore(dir).getBoard(draft.id))?.nodes).toHaveLength(1);
+  });
+
   it("serializes concurrent node appends without losing updates", async () => {
     const store = new BoardStore(dir);
     const board = await store.createBoard("并发画板");

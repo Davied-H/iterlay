@@ -25,7 +25,8 @@ import { extractCanvasClipboardItems } from "@/components/canvas/canvas-clipboar
 import type { GeneratedImage } from "@/components/canvas/image-node-model";
 import { isSendEnter } from "@/lib/send-on-enter";
 import { ASSISTANT_WIDTHS, useAssistantWidth } from "@/lib/assistant-width";
-import { FUSION_CAPSULE_DURATION, useFusionCapsule } from "./use-fusion-capsule";
+import { useFusionCapsule } from "./use-fusion-capsule";
+import { animateFusionShell, readFusionLayerOpacity, type FusionLayerOpacity } from "./fusion-shell-motion";
 import "./prompt-fusion.css";
 import "./prompt-fusion-capsule.css";
 import "@/components/assistant/conversation-theme.css";
@@ -108,6 +109,8 @@ export function PromptFusionDock(props: Props): React.ReactElement {
   const placementRect = useRef<DOMRect | null>(null);
   const placementRadius = useRef("");
   const placementPadding = useRef("");
+  const placementOpacity = useRef<FusionLayerOpacity | undefined>(undefined);
+  const placementContentWidth = useRef<number | undefined>(undefined);
   const placementSide = useRef(props.dockSide ?? null);
   const previousPadding = useRef<string | null>(null);
   const previousConversationHeight = useRef(0);
@@ -182,57 +185,40 @@ export function PromptFusionDock(props: Props): React.ReactElement {
     if (!changed || !from || props.dragging || !dock.animate ||
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
-    // 用同一次尺寸过渡连接两种外观；拖动过的输入区也从原位置连续收回。
-    const horizontalAnchor = side === "right" ? 1 : side === "left" ? 0 : 0.5;
-    const verticalAnchor = side ? 0 : 1;
-    const offsetX = from.left - to.left + (from.width - to.width) * horizontalAnchor;
-    const offsetY = from.top - to.top + (from.height - to.height) * verticalAnchor;
-    const movingCapsule = capsuleChanged && (Math.abs(offsetX) > 0.5 || Math.abs(offsetY) > 0.5);
-    const frames: Keyframe[] = capsuleChanged ? [
-      { width: `${from.width}px`, height: `${from.height}px`, borderRadius: fromRadius,
-        ...(movingCapsule ? { translate: `${offsetX}px ${offsetY}px` } : {}) },
-      { width: `${to.width}px`, height: `${to.height}px`, borderRadius: toRadius,
-        ...(movingCapsule ? { translate: "0px 0px" } : {}) }
-    ] : [
-      {
-        translate: `${from.left - to.left + (from.width - to.width) * horizontalAnchor}px ${from.top - to.top + (from.height - to.height) * verticalAnchor}px`,
-        width: `${from.width}px`, height: `${from.height}px`
-      },
-      { translate: "0px 0px", width: `${to.width}px`, height: `${to.height}px` }
-    ];
-    if (capsuleChanged) {
-      dock.setAttribute("data-fusion-sizing", capsule ? "collapse" : "expand");
-      if (capsule) {
-        dock.style.setProperty("--fusion-exit-width", `${from.width}px`);
-        dock.style.setProperty("--fusion-exit-padding", placementPadding.current);
-        if (previousExpanded.current) setConversationLeaving(true);
-      }
-    }
-    const animation = dock.animate(frames, {
-      duration: capsuleChanged ? FUSION_CAPSULE_DURATION : side ? 360 : 300,
-      easing: capsuleChanged ? "ease-out" : "cubic-bezier(.16,1,.3,1)",
-      fill: "both"
+    const composer = dock.querySelector<HTMLElement>(".prompt-fusion-composer");
+    const contentPadding = capsule ? placementPadding.current : composer ? getComputedStyle(composer).padding : "";
+    const transition = animateFusionShell(dock, {
+      from, to, side, capsule, capsuleChanged, fromRadius, toRadius,
+      contentPadding, contentWidth: placementContentWidth.current, fromOpacity: placementOpacity.current,
+      expanded: capsule ? previousExpanded.current : conversationOpen
     });
+    const { animation } = transition;
+    if (capsuleChanged && capsule && previousExpanded.current) setConversationLeaving(true);
     placementAnimation.current = animation;
     animation.onfinish = () => {
       if (placementAnimation.current !== animation) return;
-      dock.removeAttribute("data-fusion-sizing");
-      dock.style.removeProperty("--fusion-exit-width");
-      dock.style.removeProperty("--fusion-exit-padding");
-      animation.cancel();
+      transition.cancel();
       placementAnimation.current = null;
+      placementOpacity.current = undefined;
+      placementContentWidth.current = undefined;
       placementRect.current = dock.getBoundingClientRect();
       previousHeight.current = placementRect.current.height;
       if (capsuleChanged) setConversationLeaving(false);
     };
     return () => {
-      dock.removeAttribute("data-fusion-sizing");
-      dock.style.removeProperty("--fusion-exit-width");
-      dock.style.removeProperty("--fusion-exit-padding");
-      animation.cancel();
+      if (animation.playState === "running") {
+        placementRect.current = dock.getBoundingClientRect();
+        placementRadius.current = getComputedStyle(dock).borderRadius;
+        placementOpacity.current = readFusionLayerOpacity(dock);
+        placementContentWidth.current = Number.parseFloat(dock.style.getPropertyValue("--fusion-content-width")) || undefined;
+      } else {
+        placementContentWidth.current = undefined;
+        placementOpacity.current = undefined;
+      }
+      transition.cancel();
       if (placementAnimation.current === animation) placementAnimation.current = null;
     };
-  }, [props.dockSide, props.dragging, capsule, dockRef]);
+  }, [props.dockSide, props.dragging, capsule, conversationOpen, dockRef]);
   useLayoutEffect(() => {
     const composer = composerRef.current;
     if (!composer) return;

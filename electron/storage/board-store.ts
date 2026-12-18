@@ -1,3 +1,4 @@
+import { CANVAS_CODE_LIMIT } from "../../shared/code-canvas.js";
 import type { BoardCanvasNode, CanvasNodeWriteInput } from "../../shared/contracts/board.js";
 import {
   sanitizeBoardId,
@@ -113,6 +114,8 @@ export class BoardStore {
   private readonly comicDramaReceiptsDir: string;
   private readonly mutations = new MutationQueue(() => this.recoverPendingBoardWrites());
   private boardRecovery?: Promise<void>;
+  // 只跟踪手动新建、尚未切走的画板。空画板保存在内存，有内容时落盘并以 null 标记。
+  private readonly drafts = new Map<string, BoardData | null>();
   private readonly cache = new Map<string, BoardData>();
   private readonly boardVersions = new Map<string, number>();
   private readonly summaryIndex = new Map<string, { summary: BoardSummary; paths: string[]; fingerprint: string }>();
@@ -175,6 +178,7 @@ export class BoardStore {
   }
 
   async summarize(board: BoardData): Promise<BoardSummary> {
+    if (this.drafts.get(board.id)) return { ...toSummary(board), draft: true };
     return toSummary(board, await this.storageBytesFor(board));
   }
 
@@ -214,7 +218,7 @@ export class BoardStore {
     });
   }
 
-  async createBoard(name?: string): Promise<BoardData> {
+  async createBoard(name?: string, draft = false): Promise<BoardData> {
     return this.mutations.run(async () => {
       const existing = name?.trim() ? [] : this.loadedAll ? [...this.summaryIndex.values()].map((entry) => entry.summary) : await this.readBoards();
       const now = new Date().toISOString();
@@ -228,7 +232,8 @@ export class BoardStore {
         updatedAt: now,
         nodes: []
       };
-      await this.writeBoard(board);
+      if (draft) this.drafts.set(board.id, cloneBoard(board));
+      else await this.writeBoard(board);
       return board;
     });
   }
@@ -733,6 +738,7 @@ export class BoardStore {
         await writeJsonAtomic(this.trashFile(candidate.id), record);
         await rm(this.boardFile(candidate.id), { force: true });
         this.boardVersions.set(candidate.id, (this.boardVersions.get(candidate.id) ?? 0) + 1);
+        this.drafts.delete(candidate.id);
         this.cache.delete(candidate.id);
         this.summaryIndex.delete(candidate.id);
         this.storageBytes.delete(candidate.id);
@@ -799,6 +805,7 @@ export class BoardStore {
       for (const boardId of [id, ...children.map((child) => child.id)]) {
         await rm(this.boardFile(boardId), { force: true });
         this.boardVersions.set(boardId, (this.boardVersions.get(boardId) ?? 0) + 1);
+        this.drafts.delete(boardId);
         this.cache.delete(boardId);
         this.summaryIndex.delete(boardId);
         this.storageBytes.delete(boardId);
@@ -809,7 +816,7 @@ export class BoardStore {
   /** 把新生成的节点追加到画板文件（用于生成完成时用户已切走的场景），摆在现有内容右侧且不遮挡已有节点。 */
   async writeCanvasNode(input: CanvasNodeWriteInput): Promise<BoardCanvasNode> {
     if (!input || typeof input.boardId !== "string" || !["html", "react", "vue"].includes(input.framework)
-      || typeof input.code !== "string" || input.code.length > 100_000
+      || typeof input.code !== "string" || input.code.length > CANVAS_CODE_LIMIT
       || (input.nodeId !== undefined && typeof input.nodeId !== "string")
       || (input.title !== undefined && (typeof input.title !== "string" || input.title.length > 200))) throw new Error("Canvas 参数无效。");
     return this.mutations.run(async () => {
@@ -1234,8 +1241,9 @@ export class BoardStore {
     return (await this.readState()).lastOpenedBoardId;
   }
 
-  async setLastOpenedBoardId(id: string): Promise<void> {
+  async setLastOpenedBoardId(id: string, previousId?: string): Promise<void> {
     await this.mutations.run(async () => {
+      if (previousId && previousId !== id) this.drafts.delete(previousId);
       const state = await this.readState();
       const board = await this.readBoardFile(this.boardFile(id));
       if (board) await this.writeBoard({ ...board, updatedAt: new Date().toISOString() });
@@ -1320,6 +1328,8 @@ export class BoardStore {
 
   private async readBoardFile(filePath: string): Promise<BoardData | null> {
     const id = path.basename(filePath, ".json");
+    const draft = this.drafts.get(id);
+    if (draft) return cloneBoard(draft);
     const cached = this.cache.get(id);
     if (cached) {
       this.cache.delete(id);
@@ -1357,8 +1367,22 @@ export class BoardStore {
   }
 
   private async writeBoard(board: BoardData): Promise<void> {
+    if (this.drafts.has(board.id) && board.kind === "standard" && !board.parentBoardId
+      && !board.nodes.length && !board.connections?.length && !board.groups?.length
+      && !board.videoSequences?.length && !board.deliveryRecipes?.length) {
+      if (this.drafts.get(board.id) === null) {
+        await rm(this.boardFile(board.id), { force: true });
+        this.boardVersions.set(board.id, (this.boardVersions.get(board.id) ?? 0) + 1);
+        this.cache.delete(board.id);
+        this.summaryIndex.delete(board.id);
+        this.storageBytes.delete(board.id);
+      }
+      this.drafts.set(board.id, cloneBoard(board));
+      return;
+    }
     this.boardVersions.set(board.id, (this.boardVersions.get(board.id) ?? 0) + 1);
     await writeJsonAtomic(this.boardFile(board.id), board);
+    if (this.drafts.has(board.id)) this.drafts.set(board.id, null);
     this.rememberBoard(board);
   }
 

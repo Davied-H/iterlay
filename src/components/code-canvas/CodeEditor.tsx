@@ -8,7 +8,7 @@ import { javascript } from '@codemirror/lang-javascript';
 import { vue } from '@codemirror/lang-vue';
 import { tags } from '@lezer/highlight';
 import type { CanvasFramework } from '@shared/types';
-import { CANVAS_CODE_LIMIT } from './model';
+import { CANVAS_CODE_LIMIT, CANVAS_AUTO_FORMAT_LIMIT } from '@shared/code-canvas';
 import { formatCanvasCode } from './format-code';
 
 interface Props {
@@ -35,10 +35,11 @@ export default function CodeEditor(props: Props) {
     if (!host.current) return;
     let disposed = false;
     let formattingTimer: ReturnType<typeof setTimeout> | undefined;
-    const format = async () => {
+    const format = async (automatic = false) => {
       const editor = view.current;
       if (!editor || editor.composing) return;
       const code = editor.state.doc.toString();
+      if (automatic && code.length > CANVAS_AUTO_FORMAT_LIMIT) { current.current.onCommit(); return; }
       const framework = current.current.framework;
       try {
         const formatted = await formatCanvasCode(code, framework);
@@ -58,16 +59,16 @@ export default function CodeEditor(props: Props) {
       state: EditorState.create({ doc: current.current.code, extensions: [
         lineNumbers(), foldGutter(), highlightSpecialChars(), history(), indentOnInput(), bracketMatching(), highlightActiveLine(),
         languageSlot.current.of(language(current.current.framework)), syntaxHighlighting(colors),
-        EditorView.lineWrapping,
+        ...(current.current.code.length <= CANVAS_AUTO_FORMAT_LIMIT ? [EditorView.lineWrapping] : []),
         EditorView.contentAttributes.of({ 'aria-label': 'Canvas 代码', spellcheck: 'false' }),
         EditorState.transactionFilter.of(transaction => transaction.newDoc.length > CANVAS_CODE_LIMIT ? [] : transaction),
         keymap.of([{ key: 'Mod-Shift-f', run: () => { void format(); return true; } }, ...defaultKeymap, ...historyKeymap, indentWithTab]),
         EditorView.updateListener.of(update => { if (update.docChanged) current.current.onChange(update.state.doc.toString()); }),
-        EditorView.domEventHandlers({ blur: () => { current.current.onCommit(); void format(); } })
+        EditorView.domEventHandlers({ blur: () => { current.current.onCommit(); void format(true); } })
       ] })
     });
     view.current = editor;
-    formattingTimer = setTimeout(() => { if (!editor.hasFocus) void format(); }, 200);
+    formattingTimer = setTimeout(() => { if (!editor.hasFocus) void format(true); }, 200);
     return () => { disposed = true; clearTimeout(formattingTimer); editor.destroy(); view.current = null; };
   }, []);
   useEffect(() => {

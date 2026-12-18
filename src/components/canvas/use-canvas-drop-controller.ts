@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEventHandler } from "react";
 import type { Viewport } from "@xyflow/react";
 import { extractDroppedImageUrls, isDragLeavingDropZone, type CanvasDropPoint } from "./canvas-drop";
+import { isCanvasCodeFile } from "../code-canvas/import-file";
 import { IMAGE_NODE_WIDTH } from "./image-node-model";
 import { createLatestFrameTask, type LatestFrameTask } from "./latest-frame-task";
 
@@ -32,6 +33,7 @@ interface CanvasDropControllerOptions {
   screenToFlowPosition: (point: CanvasDropPoint) => CanvasDropPoint;
   recordCanvasChange: () => void;
   onDropImages: (payload: CanvasDropPayload) => void;
+  onDropCodeFiles?: (files: File[], position: CanvasDropPoint) => void;
 }
 
 export interface CanvasDropRootHandlers {
@@ -54,7 +56,8 @@ export function useCanvasDropController({
   getViewport,
   screenToFlowPosition,
   recordCanvasChange,
-  onDropImages
+  onDropImages,
+  onDropCodeFiles
 }: CanvasDropControllerOptions): CanvasDropController {
   const [preview, setPreview] = useState<CanvasDropPreview | null>(null);
   const previewFrameTaskRef = useRef<LatestFrameTask<CanvasDropPreview> | null>(null);
@@ -116,13 +119,18 @@ export function useCanvasDropController({
     if (!hasSupportedDropData(Array.from(event.dataTransfer.types))) return;
     event.preventDefault();
     clearPreview();
-    recordCanvasChange();
-    onDropImages({
-      files: Array.from(event.dataTransfer.files),
-      imageUrls: extractDroppedImageUrls(event.dataTransfer),
-      position: screenToFlowPosition({ x: event.clientX, y: event.clientY })
-    });
-  }, [clearPreview, onDropImages, recordCanvasChange, screenToFlowPosition]);
+    const files = Array.from(event.dataTransfer.files);
+    const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const codeFiles = onDropCodeFiles ? files.filter(isCanvasCodeFile) : [];
+    if (codeFiles.length) onDropCodeFiles?.(codeFiles, position);
+    const remainingFiles = files.filter(file => !codeFiles.includes(file));
+    // 拖出源码文件时附带的网页文本不是图片来源，避免误下载源码中的远程图片。
+    const imageUrls = codeFiles.length ? [] : extractDroppedImageUrls(event.dataTransfer);
+    if (!codeFiles.length || remainingFiles.length || imageUrls.length) {
+      recordCanvasChange();
+      onDropImages({ files: remainingFiles, imageUrls, position });
+    }
+  }, [clearPreview, onDropImages, onDropCodeFiles, recordCanvasChange, screenToFlowPosition]);
 
   return {
     preview,

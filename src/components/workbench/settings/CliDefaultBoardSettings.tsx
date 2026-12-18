@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { NativeSelect } from "@/components/ui/native-select";
 import { getImageWorkbenchApi, getWorkbenchErrorMessage } from "@/lib/image-workbench-api";
 import { useUiText } from "@/i18n";
 import type { BoardSummary } from "@shared/types";
-import { SettingsGroup, SettingsRow } from "./SettingsPrimitives";
+import { SettingsRow } from "./SettingsPrimitives";
 
 export function CliDefaultBoardSettings({ disabled }: { disabled: boolean }): React.ReactElement {
   const uiText = useUiText();
@@ -44,11 +45,10 @@ export function CliDefaultBoardSettings({ disabled }: { disabled: boolean }): Re
   }
 
   const missing = Boolean(boardId && boards && !boards.some((board) => board.id === boardId));
-  return <SettingsGroup title="CLI 创作">
-    <SettingsRow title="默认画板" description="未指定 --board 时，CLI 生成的图片和视频会自动保存到此画板。" stackControlOnNarrow control={
-      !boards && !error ? <Skeleton className="h-9 w-48" /> : <select
+  return <SettingsRow title="生成结果保存到" description="在编程工具里生成的图片和视频，默认保存到这个画板。" stackControlOnNarrow control={
+      !boards && !error ? <Skeleton className="h-9 w-48" /> : <NativeSelect
         aria-label={uiText("CLI 默认画板")}
-        className="h-9 w-56 max-w-full rounded-md border border-input bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        className="w-56"
         value={boardId}
         disabled={disabled || saving || !boards}
         onChange={(event) => void changeBoard(event.target.value)}
@@ -56,11 +56,12 @@ export function CliDefaultBoardSettings({ disabled }: { disabled: boolean }): Re
         <option value="">{uiText("自动使用「CLI 创作」")}</option>
         {missing ? <option value={boardId} disabled>{uiText("原画板已删除，请重新选择")}</option> : null}
         {boards?.map((board) => <option key={board.id} value={board.id}>{board.name}</option>)}
-      </select>
-    } />
-    <p className="coding-agent-note">{uiText("自动模式会复用或创建「CLI 创作」画板。使用 --board 可为单次生成指定其他画板。")}</p>
-    {missing ? <p className="coding-agent-error" role="alert">{uiText("默认画板已不可用，请重新选择后再通过 CLI 生成。")}</p> : null}
-    {error ? <div className="coding-agent-error" role="alert"><p>{uiText(error)}</p>{!boards ? <Button variant="outline" size="sm" disabled={disabled} onClick={() => setLoadAttempt((current) => current + 1)}>{uiText("重新加载")}</Button> : null}</div> : null}
-    <span className="coding-agent-note" role="status">{saving ? uiText("正在保存…") : saved ? uiText("默认画板已保存") : ""}</span>
-  </SettingsGroup>;
+      </NativeSelect>
+    }>
+    {missing || error || saving || saved ? <>
+      {missing ? <p className="coding-agent-error" role="alert">{uiText("默认画板已不可用，请重新选择后再通过 CLI 生成。")}</p> : null}
+      {error ? <div className="coding-agent-error" role="alert"><p>{uiText(error)}</p>{!boards ? <Button variant="outline" size="sm" disabled={disabled} onClick={() => setLoadAttempt((current) => current + 1)}>{uiText("重新加载")}</Button> : null}</div> : null}
+      {saving || saved ? <span className="coding-agent-note" role="status">{uiText(saving ? "正在保存…" : "默认画板已保存")}</span> : null}
+    </> : null}
+  </SettingsRow>;
 }

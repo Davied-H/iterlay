@@ -28,5 +28,8 @@ describe('Canvas console and viewport settings', () => {
     expect(normalizeBoardNode({ ...node, previewWidth: 390, previewHeight: 844 })).toMatchObject({ previewWidth: 390, previewHeight: 844 });
     for (const previewWidth of [0, 10000, NaN, '390', 390.5]) expect(normalizeBoardNode({ ...node, previewWidth })).toBeNull();
     expect(normalizeBoardNode(node)).not.toBeNull();
+    expect(normalizeBoardNode({ ...node, previewMode: 'responsive' })).toMatchObject({ previewMode: 'responsive' });
+    expect(normalizeBoardNode({ ...node, previewMode: 'device' })).toMatchObject({ previewMode: 'device' });
+    expect(normalizeBoardNode({ ...node, previewMode: 'invalid' })).toBeNull();
   });
 });

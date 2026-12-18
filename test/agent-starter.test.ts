@@ -80,7 +80,7 @@ describe("public FIELD starter", () => {
         expect(deliver).toContain(language === "zh" ? "即使未配置 Provider，也继续导出" : "continue even if no provider is configured");
         expect(deliver).not.toContain(language === "zh" ? "没有可用图片服务时，引导我去模型设置" : "If no image provider is configured, guide me to model settings");
         for (const prompt of [check, create, deliver]) {
-          expect(prompt.split("\n")[0]).toBe(agent === "codex" ? "$using-iterlay" : "/using-iterlay");
+          expect(prompt.split("\n")[0]).toBe(agent === "codex" ? "$iterlay-cli" : "/iterlay-cli");
           expect(prompt).toContain("iterlay status --json");
           expect(prompt).toContain("--overwrite");
         }

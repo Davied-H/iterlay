@@ -38,7 +38,7 @@ export async function getAgentIntegrationStatus(homeDir: string): Promise<AgentI
   return { clients: await Promise.all(SUPPORTED_AGENT_IDS.map((client) => agentStatus(client, homeDir))) };
 }
 
-const AGENT_SKILL_NAMES = ["using-iterlay"] as const;
+const AGENT_SKILL_NAMES = ["iterlay-cli"] as const;
 type AgentSkillName = typeof AGENT_SKILL_NAMES[number];
 
 async function bundledAgentSkills(bundledSkillPath: string) {
@@ -228,9 +228,9 @@ const SUPPORTED_AGENT_IDS = ["codex", "claude-code", "workbuddy", "cursor", "win
 const AGENT_EXECUTABLES: Record<CodingAgentId, string> = { codex: "codex", "claude-code": "claude", workbuddy: "workbuddy", cursor: "cursor", windsurf: "windsurf", cline: "cline", "roo-cline": "roo", "gemini-cli": "gemini", opencode: "opencode" };
 const AGENT_SKILL_DIRS: Record<CodingAgentId, string> = { codex: ".codex/skills", "claude-code": ".claude/skills", workbuddy: ".workbuddy/skills", cursor: ".cursor/skills", windsurf: ".codeium/windsurf/skills", cline: ".cline/skills", "roo-cline": ".roo/skills", "gemini-cli": ".gemini/skills", opencode: ".config/opencode/skills" };
 const AGENT_CONFIG_PATHS: Record<Exclude<CodingAgentId, "codex" | "claude-code">, string> = { workbuddy: ".workbuddy/config.json", cursor: ".cursor/config.json", windsurf: ".codeium/windsurf/config.json", cline: ".cline/config.json", "roo-cline": ".roo/config.json", "gemini-cli": ".gemini/settings.json", opencode: ".config/opencode/config.json" };
-function getSkillPath(client: CodingAgentId, homeDir: string, name: AgentSkillName = "using-iterlay"): string { return path.join(homeDir, AGENT_SKILL_DIRS[client], name); }
+function getSkillPath(client: CodingAgentId, homeDir: string, name: AgentSkillName = "iterlay-cli"): string { return path.join(homeDir, AGENT_SKILL_DIRS[client], name); }
 
-async function isSkillInstalled(skillPath: string, name: AgentSkillName = "using-iterlay"): Promise<boolean> {
+async function isSkillInstalled(skillPath: string, name: AgentSkillName = "iterlay-cli"): Promise<boolean> {
   try {
     const content = await readFile(path.join(skillPath, "SKILL.md"), "utf8");
     return new RegExp(`^name:\\s*${name}\\s*$`, "mu").test(content);

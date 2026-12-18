@@ -44,7 +44,8 @@ async function renderPage(
     intent: "direct",
     suggestedName: "新创作",
     fields: [{ label: "提示词", value: request.instruction }]
-  })
+  }),
+  overrides: Partial<Parameters<typeof CreationAssistantPage>[0]> = {}
 ) {
   container = document.createElement("div");
   document.body.append(container);
@@ -57,7 +58,8 @@ async function renderPage(
         onInterpret,
         onCreate,
         onOpenBoard: vi.fn(),
-        onOpenSettings: vi.fn()
+        onOpenSettings: vi.fn(),
+        ...overrides
       })
     );
   });
@@ -79,6 +81,103 @@ async function setComposer(value: string): Promise<void> {
 }
 
 describe("CreationAssistantPage", () => {
+  it("左下角切换普通模式后不发送创作字段或旧对话，Agent 仍在右侧", async () => {
+    const originalScroll = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = vi.fn();
+    const save = vi.fn(async value => value);
+    const session = makeCreationSession();
+    session.messages = [{ id: "old-user", role: "user", content: "旧创作要求" }, { id: "old-reply", role: "assistant", content: "旧创作回复" }];
+    window.localStorage.setItem("iterlay:creation:active", session.id);
+    Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+      listCreationSessions: vi.fn().mockResolvedValue([session]), saveCreationSession: save,
+      suggestAssistantIntents: vi.fn().mockResolvedValue({ suggestions: [] })
+    } });
+    const interpret = vi.fn().mockResolvedValue({ message: "普通回复", fields: [], intent: "chat" });
+    await renderPage(vi.fn(), interpret);
+    const mode = document.querySelector<HTMLElement>('[aria-label="选择助手模式"]')!;
+    expect(mode.closest(".create-chat-agent-actions")).toBeNull();
+    const toolbar = mode.closest(".create-chat-composer-toolbar");
+    expect(toolbar?.firstElementChild?.getAttribute("aria-label")).toBe("添加创作素材");
+    expect(mode.querySelector('[data-mode-icon="creative"]')).not.toBeNull();
+    expect(mode.querySelector(".sr-only")?.textContent).toBe("创作模式");
+    expect(findButton("选择 Agent 和模型")).toBeDefined();
+    expect(findButton("选择 Agent 和模型")?.closest(".create-chat-agent-actions")).not.toBeNull();
+    await act(async () => mode.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true })));
+    const normal = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(item => item.textContent === "普通模式");
+    expect(normal).toBeDefined();
+    expect(normal?.querySelector("svg")).not.toBeNull();
+    await act(async () => normal?.click());
+    expect(mode.querySelector('[data-mode-icon="normal"]')).not.toBeNull();
+    expect(toolbar?.firstElementChild?.getAttribute("aria-label")).toBe("上传图片");
+    if (originalScroll) HTMLElement.prototype.scrollIntoView = originalScroll;
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    expect(container?.querySelector('[aria-label="添加创作素材"]')).toBeNull();
+    await setComposer("你好"); await act(async () => findButton("发送给 Pi Agent")?.click());
+    const sent = interpret.mock.calls[0][0];
+    expect(sent).toMatchObject({ assistantMode: "normal", contextGeneration: 1, instruction: "你好", currentFields: [], conversation: [] });
+    for (const key of ["memoryQuery", "generationSettings", "assistantScenario", "assistantSurface"]) expect(sent).not.toHaveProperty(key);
+    expect(container?.textContent).toContain("旧创作要求");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ assistantMode: "normal", contextGeneration: 1 });
+    expect(save.mock.calls.at(-1)?.[0].messages.at(-1).contextGeneration).toBe(1);
+  });
+
+  it("恢复普通模式时仅使用该模式的对话，不自动调用推荐", async () => {
+    const session = { ...makeCreationSession(), assistantMode: "normal" as const, contextGeneration: 2,
+      messages: [{ id: "creative", role: "user" as const, content: "旧画板要求", contextGeneration: 0 },
+        { id: "normal-user", role: "user" as const, content: "之前的普通问题", contextGeneration: 2 },
+        { id: "normal-answer", role: "assistant" as const, content: "普通答案", contextGeneration: 2 }] };
+    window.localStorage.setItem("iterlay:creation:active", session.id);
+    const suggest = vi.fn();
+    Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+      listCreationSessions: vi.fn().mockResolvedValue([session]), saveCreationSession: vi.fn(async value => value), suggestAssistantIntents: suggest
+    } });
+    const interpret = vi.fn().mockResolvedValue({ message: "reply", fields: [], intent: "chat" });
+    await renderPage(vi.fn(), interpret);
+    expect(suggest).not.toHaveBeenCalled();
+    await setComposer("继续聊"); await act(async () => findButton("发送给 Pi Agent")?.click());
+    expect(interpret.mock.calls[0][0].conversation).toEqual([{ role: "user", content: "之前的普通问题" }, { role: "assistant", content: "普通答案" }]);
+  });
+
+  it("外部 Agent 不依赖 Pi 文本配置，并随聊天保存选择", async () => {
+    const save = vi.fn(async value => value);
+    Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+      listCreationAgents: vi.fn().mockResolvedValue([{ id: "pi", available: true }, { id: "codex", available: true }, { id: "claude-code", available: false }]),
+      listCreationAgentModels: vi.fn().mockResolvedValue([{ id: "codex-configured", label: "Configured model" }]),
+      listCreationSessions: vi.fn().mockResolvedValue([]), saveCreationSession: save
+    } });
+    const interpret = vi.fn().mockResolvedValue({ message: "已接入 Codex", fields: [], intent: "chat" });
+    const create = vi.fn();
+    await renderPage(create, interpret, { canUseAgent: false });
+    await act(async () => findButton("选择 Agent 和模型")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    const choices = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(choices.find(item => item.textContent?.includes("Claude Code"))?.hasAttribute("data-disabled")).toBe(true);
+    await act(async () => choices.find(item => item.textContent?.includes("Codex"))?.click());
+    expect(findButton("选择文本模型")).toBeUndefined();
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === "Configured model")?.click());
+    await setComposer("制作海报"); await act(async () => findButton("发送给 Codex")?.click());
+    expect(interpret).toHaveBeenCalledWith(expect.objectContaining({ agentRuntime: "codex", agentModel: "codex-configured", textProviderId: undefined, creationWorkflow: true }), expect.anything());
+    expect(create).not.toHaveBeenCalled();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 400)); });
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ agentRuntime: "codex", agentModel: "codex-configured" });
+    await act(async () => findButton("选择 Agent 和模型")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    const agents = [...document.querySelectorAll<HTMLElement>('[role="menuitem"][aria-haspopup="menu"]')];
+    expect(agents.find(item => item.textContent?.includes("Codex"))?.hasAttribute("data-disabled")).toBe(false);
+    expect(agents.filter(item => /Pi Agent|Claude Code/u.test(item.textContent ?? "")).every(item => item.hasAttribute("data-disabled"))).toBe(true);
+  });
+
+  it("恢复外部 Agent 会话时不触发 Pi 推荐请求", async () => {
+    const session = { ...makeCreationSession(), agentRuntime: "codex" as const };
+    window.localStorage.setItem("iterlay:creation:active", session.id);
+    const suggest = vi.fn().mockResolvedValue({ suggestions: [] });
+    Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+      listCreationAgents: vi.fn().mockResolvedValue([{ id: "codex", available: true }]),
+      listCreationSessions: vi.fn().mockResolvedValue([session]), saveCreationSession: vi.fn(async value => value), suggestAssistantIntents: suggest
+    } });
+    await renderPage(vi.fn());
+    expect(findButton("发送给 Codex")).toBeDefined(); expect(suggest).not.toHaveBeenCalled();
+  });
+
   it("moves sent references into message history and clears the composer", async () => {
     const session = makeCreationSession();
     session.references = [{ id: "ref-1", kind: "upload", role: "reference", name: "孩子照片",
@@ -219,6 +318,95 @@ describe("CreationAssistantPage", () => {
         expect.objectContaining({ name: "咖啡广告" }),
       ]);
     expect(container?.textContent).toContain("咖啡广告");
+  });
+  it("uses the custom sidebar menu for pinning, rename focus and project moves", async () => {
+    let stored = { ...makeCreationSession(), title: "菜单测试" };
+    window.localStorage.setItem("iterlay:creation:active", stored.id);
+    window.localStorage.setItem("iterlay:creation:projects", JSON.stringify([{ id: "p1", name: "参考项目", createdAt: now }]));
+    const save = vi.fn(async value => { stored = value; return value; });
+    Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+      listCreationSessions: vi.fn(async () => [stored]), saveCreationSession: save,
+      suggestAssistantIntents: vi.fn().mockResolvedValue({ suggestions: [] })
+    } });
+    await renderPage(vi.fn());
+    const openActions = async () => act(async () => findButton(`会话操作：${stored.title}`)?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    await openActions();
+    expect(document.querySelector('.action-menu')).not.toBeNull();
+    expect(document.querySelector('[role="menuitem"][aria-keyshortcuts="P"]')).not.toBeNull();
+    expect([...document.querySelectorAll('[role="menuitem"]')].some(item => item.textContent === "移出项目")).toBe(false);
+    await act(async () => document.querySelector('.action-menu')?.dispatchEvent(new KeyboardEvent("keydown", { key: "p", bubbles: true })));
+    expect(stored.pinned).toBe(true);
+    await openActions();
+    await act(async () => document.querySelector('.action-menu')?.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true })));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    const editor = container?.querySelector<HTMLInputElement>('[aria-label="重命名创作会话"]');
+    expect(document.activeElement).toBe(editor);
+    await act(async () => editor?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await openActions();
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === "移至项目")?.click());
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === "参考项目")?.click());
+    expect(stored.projectId).toBe("p1");
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ id: stored.id, projectId: "p1", pinned: true }));
+  });
+  it("keeps the custom project menu rename and removal connected without deleting chats", async () => {
+    const project = { id: "project-menu", name: "菜单项目", createdAt: now };
+    let stored = { ...makeCreationSession(), title: "项目聊天", projectId: project.id };
+    window.localStorage.setItem("iterlay:creation:active", stored.id);
+    window.localStorage.setItem("iterlay:creation:projects", JSON.stringify([project]));
+    Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+      listCreationSessions: vi.fn(async () => [stored]), saveCreationSession: vi.fn(async value => { stored = value; return value; }),
+      suggestAssistantIntents: vi.fn().mockResolvedValue({ suggestions: [] })
+    } });
+    await renderPage(vi.fn());
+    await act(async () => findButton("项目操作：菜单项目")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    expect(document.querySelector('.action-menu [aria-keyshortcuts="N"]')?.textContent).toContain("在项目中新建聊天");
+    await act(async () => document.querySelector('.action-menu')?.dispatchEvent(new KeyboardEvent("keydown", { key: "e", bubbles: true })));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+    const editor = container?.querySelector<HTMLInputElement>('[aria-label="项目名称"]');
+    expect(document.activeElement).toBe(editor);
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(editor, "新的项目名"); editor?.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => editor?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(JSON.parse(window.localStorage.getItem("iterlay:creation:projects") ?? "[]")[0].name).toBe("新的项目名");
+    await act(async () => findButton("项目操作：新的项目名")?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(item => item.textContent === "删除项目")?.click());
+    expect(JSON.parse(window.localStorage.getItem("iterlay:creation:projects") ?? "[]")).toEqual([]);
+    expect(stored).toMatchObject({ title: "项目聊天", projectId: undefined });
+  });
+  it("does not force the chat to the bottom during a manual process disclosure", async () => {
+    const OriginalObserver = globalThis.ResizeObserver;
+    const observers: Array<{ target?: Element; notify: () => void }> = [];
+    globalThis.ResizeObserver = class {
+      record: { target?: Element; notify: () => void };
+      constructor(callback: ResizeObserverCallback) { this.record = { notify: () => callback([], this as unknown as ResizeObserver) }; observers.push(this.record); }
+      observe(target: Element) { this.record.target = target; }
+      unobserve() {}
+      disconnect() {}
+    };
+    try {
+      const session = { ...makeCreationSession(), messages: [{ id: "u", role: "user" as const, content: "hello" },
+        { id: "a", role: "assistant" as const, content: "reply", activitySteps: ["连接 Codex", "准备会话"] }] };
+      window.localStorage.setItem("iterlay:creation:active", session.id);
+      Object.defineProperty(globalThis, "imageWorkbench", { configurable: true, value: {
+        listCreationSessions: vi.fn().mockResolvedValue([session]), saveCreationSession: vi.fn(async value => value), suggestAssistantIntents: vi.fn().mockResolvedValue({ suggestions: [] })
+      } });
+      await renderPage(vi.fn());
+      const scroll = container?.querySelector<HTMLElement>('.create-chat-scroll');
+      if (!scroll) throw new Error("聊天滚动容器未创建");
+      const observer = observers.findLast(item => item.target?.classList.contains("create-chat-thread"))!;
+      expect(observer).toBeDefined();
+      let height = 500;
+      Object.defineProperty(scroll, "scrollHeight", { configurable: true, get: () => height });
+      Object.defineProperty(scroll, "clientHeight", { configurable: true, get: () => 400 });
+      scroll.scrollTop = 100;
+      await act(async () => scroll.dispatchEvent(new Event("scroll", { bubbles: true })));
+      await act(async () => container?.querySelector<HTMLButtonElement>('.assistant-chain-trigger')?.click());
+      height = 800;
+      await act(async () => observer.notify());
+      expect(scroll.scrollTop).toBe(100);
+    } finally {
+      if (OriginalObserver) globalThis.ResizeObserver = OriginalObserver;
+      else Reflect.deleteProperty(globalThis, "ResizeObserver");
+    }
   });
   it.each(["click", "enter"])("automatically steers an active run through normal send (%s)", async (method) => {
     let finish: ((value: CollaborateSceneResult) => void) | undefined;
@@ -784,7 +972,9 @@ describe("creation progress", () => {
     expect(container?.querySelector('.create-chat-response')?.textContent).toBe("图卡已生成。");
     const response = container?.querySelector('.create-chat-response');
     const process = container?.querySelector('.assistant-process');
-    expect(Boolean(response && process && (response.compareDocumentPosition(process) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    expect(Boolean(response && process && (process.compareDocumentPosition(response) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    // Finished execution collapses the trace, while retaining it for inspection.
+    await act(async () => container?.querySelector<HTMLButtonElement>('.assistant-chain-trigger')?.click());
     expect(container?.querySelector('.assistant-process-reasoning')?.textContent).toContain("六格布局");
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
     expect(saveCreationSession).toHaveBeenLastCalledWith(expect.objectContaining({ messages: expect.arrayContaining([

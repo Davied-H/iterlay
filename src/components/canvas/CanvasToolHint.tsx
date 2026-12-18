@@ -2,9 +2,11 @@ import { useState, type ReactElement } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useUiText } from "@/i18n";
 
-export type CanvasToolHintKind = "canvas" | "select" | "pan" | "image" | "video" | "text" | "fit" | "more";
+export type CanvasToolHintKind = "canvas" | "note" | "link" | "select" | "pan" | "image" | "video" | "text" | "fit" | "more";
 export const CANVAS_TOOL_HINTS = {
-  canvas: { title: "添加 Canvas", description: "编写 HTML、React 或 Vue，运行交互预览。", shortcut: "", aria: undefined },
+  note: { title: "添加便签", description: "记录说明、想法与待确认事项。", shortcut: "Shift N", aria: "Shift+N" },
+  link: { title: "添加链接卡片", description: "保存参考网址、标题和说明，随时打开查看。", shortcut: "Shift L", aria: "Shift+L" },
+  canvas: { title: "添加 Canvas", description: "编写 HTML、React 或 Vue，运行交互预览。", shortcut: "Shift C", aria: "Shift+C" },
   select: { title: "选择", description: "选择、移动画布中的内容，拖拽框选多个节点。", shortcut: "V", aria: "V" },
   pan: { title: "平移", description: "拖动画布浏览内容，也可按住空格临时平移。", shortcut: "H", aria: "H" },
   image: { title: "生成图片", description: "添加图片生成卡，输入描述并连接参考图。", shortcut: "Shift I", aria: "Shift+I" },
@@ -27,6 +29,20 @@ function ToolIllustration({ kind }: { kind: CanvasToolHintKind }): ReactElement 
       <rect x="52" y="22" width="136" height="86" rx="6" className="canvas-tool-hint__paper" />
       <path d="M69 43h34m-17 0v36m-7 0h14" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
       <path d="M116 47h52m-52 13h44m-44 13h49M70 94h91" stroke="currentColor" opacity=".3" strokeWidth="3" strokeLinecap="round" />
+    </> : kind === "note" ? <>
+      <path d="M68 22h104v65l-22 21H68Z" className="canvas-tool-hint__paper" />
+      <path d="M150 108V87h22" stroke="currentColor" opacity=".4" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M84 44h56m-56 16h70m-70 16h43" stroke="currentColor" opacity=".3" strokeWidth="3" strokeLinecap="round" />
+    </> : kind === "link" ? <>
+      <rect x="44" y="25" width="152" height="78" rx="6" className="canvas-tool-hint__paper" />
+      <rect x="56" y="39" width="42" height="42" rx="5" className="canvas-tool-hint__landscape" />
+      <g stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m73 56 5-5a6 6 0 0 1 9 9l-5 5m-3 3-5 5a6 6 0 0 1-9-9l5-5m2 6 10-10" /><path d="M112 46h65m-65 13h50m-50 14h58M58 91h100" opacity=".3" /></g>
+    </> : kind === "canvas" ? <>
+      <rect x="42" y="23" width="156" height="84" rx="6" className="canvas-tool-hint__paper" />
+      <path d="M43 40h154m-70 1v65" stroke="currentColor" opacity=".25" />
+      <path d="m68 60-10 10 10 10m34-20 10 10-10 10m-16-25-8 30" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="138" y="51" width="47" height="20" rx="3" className="canvas-tool-hint__landscape" />
+      <path d="M140 83h42m-42 10h29" stroke="currentColor" opacity=".3" strokeWidth="3" strokeLinecap="round" />
     </> : kind === "more" ? <>
       {[58, 101, 144].map((x, i) => <g key={x}><rect x={x} y={37 + i * 5} width="38" height="42" rx="6" className="canvas-tool-hint__paper" /><path d={`M${x + 12} ${58 + i * 5}h14m-7-7v14`} stroke="currentColor" strokeWidth="2" /></g>)}
     </> : <>

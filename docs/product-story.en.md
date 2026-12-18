@@ -27,8 +27,6 @@ Iterlay is a free, open-source AI creative app. Generate images, refine the deta
 
 </div>
 
-![The current Iterlay workspace with a FIELD speaker brief, orange product shot, green colorway, outdoor scene, and brand poster on one board](../docs/assets/readme/field-canvas.en.webp)
-
 One speaker, from a product shot to color exploration, an outdoor scene, and a brand poster. **Your references, experiments, and outputs stay together.**
 
 Codex created this example through the Iterlay CLI using the App's configured model. Screenshots show the current browser workspace. See the [example assets, prompts, and production notes](../docs/readme-example.md).

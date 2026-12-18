@@ -137,8 +137,8 @@ export function registerBoardCommands({
     return { ...board, nodes: readableNodes, images, media };
   });
 
-  register("boards:create", async (_event, name?: string) => {
-    const board = await boards.createBoard(name);
+  register("boards:create", async (_event, name?: string, draft?: boolean) => {
+    const board = await boards.createBoard(name, draft === true);
     invalidateAssetCatalog();
     trackBoardCreated();
     return board;
@@ -378,8 +378,8 @@ export function registerBoardCommands({
 
   register("boards:getState", async () => ({ lastOpenedBoardId: await boards.getLastOpenedBoardId() }));
 
-  register("boards:setLastOpened", async (_event, id: string) => {
-    await boards.setLastOpenedBoardId(id);
+  register("boards:setLastOpened", async (_event, id: string, previousId?: string) => {
+    await boards.setLastOpenedBoardId(id, previousId);
     return { ok: true };
   });
 

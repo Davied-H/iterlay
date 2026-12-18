@@ -29,3 +29,7 @@ resources/native/.build-stamp
 
 # Generated standalone CLI documentation
 cli/docs/
+
+# Persistent local development data
+.local-dev/
+outputs/

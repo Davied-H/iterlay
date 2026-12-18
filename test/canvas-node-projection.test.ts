@@ -80,6 +80,20 @@ function project(options: {
 }
 
 describe("canvas node projection", () => {
+  it("新图片指定坐标也避让已存在的高节点，恢复布局保持原位", () => {
+    const obstacle: Node = { id: "video", type: "videoGenerationNode", position: { x: 0, y: 0 }, width: 340, height: 636, data: {} };
+    const fresh = project({ previousNodes: [obstacle], images: [image("fresh", { placementPosition: { x: 0, y: 400 } })] });
+    expect(fresh.nodes.find(node => node.id === "fresh")?.position).toEqual({ x: 380, y: 400 });
+    const restored = project({ previousNodes: [obstacle], images: [image("fresh")], initialLayouts: { fresh: { x: 0, y: 400 } } });
+    expect(restored.nodes.find(node => node.id === "fresh")?.position).toEqual({ x: 0, y: 400 });
+  });
+  it("Canvas恢复自定义宽高，重新投影不回退到固定680px", () => {
+    const saved: CanvasWorkflowNode = { id: "canvas", type: "canvas", x: 0, y: 0, code: "<h1>Hi</h1>", framework: "html", displayWidth: 980, displayHeight: 360 };
+    const first = project({ workflowNodes: [saved] });
+    expect(first.nodes[0]).toMatchObject({ width: 980, height: 360 });
+    const second = project({ previousNodes: first.nodes, workflowNodes: [{ ...saved, displayWidth: 440, displayHeight: 720 }] });
+    expect(second.nodes[0]).toMatchObject({ width: 440, height: 720 });
+  });
   it("patches workflow data and geometry without mutating the previous node", () => {
     const previous: Node = Object.freeze({
       id: "text",

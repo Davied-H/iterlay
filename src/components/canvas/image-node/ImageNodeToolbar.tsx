@@ -1,9 +1,10 @@
+import { CanvasNodeToolbar as NodeToolbar } from "../CanvasNodeToolbar";
 import { CanvasColorPicker } from "../CanvasColorPicker";
 import { isOriginalFormatImage } from "@shared/image-output";
 import { translateSourceText } from "@/i18n/ui-text";
 import { useUiText } from "@/i18n";
 import { useEffect, useState, type PointerEventHandler, type ReactNode } from "react";
-import { NodeToolbar, Position, useStore } from "@xyflow/react";
+import { Position, useStore } from "@xyflow/react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -50,6 +51,7 @@ const COPY_ORIGINAL_SHORTCUT =
     : "Ctrl+Shift+C";
 
 interface ImageNodeToolbarProps {
+  visible?: boolean;
   nodeId: string;
   image: GeneratedImage;
   canEdit?: boolean;
@@ -78,7 +80,7 @@ interface ImageNodeToolbarProps {
   onDelete?: (image: GeneratedImage) => void;
 }
 
-function PositionedNodeToolbar({ nodeId, children }: { nodeId: string; children: ReactNode }): React.ReactElement {
+function PositionedNodeToolbar({ nodeId, children, visible }: { nodeId: string; children: ReactNode; visible: boolean }): React.ReactElement {
   const position = useStore<Position>((state) => {
     const node = state.nodeLookup.get(nodeId);
     if (!node) return Position.Top;
@@ -87,7 +89,7 @@ function PositionedNodeToolbar({ nodeId, children }: { nodeId: string; children:
   });
 
   return (
-    <NodeToolbar isVisible position={position} offset={10} align="center" className="nodrag nopan nowheel">
+    <NodeToolbar isVisible={visible} position={position} offset={10} align="center" className="nodrag nopan nowheel">
       {children}
     </NodeToolbar>
   );
@@ -98,6 +100,7 @@ function Shortcut({ children }: { children: ReactNode }): React.ReactElement {
 }
 
 export function ImageNodeToolbar({
+  visible = true,
   nodeId,
   image,
   canEdit,
@@ -156,11 +159,11 @@ export function ImageNodeToolbar({
   }
 
   return (
-    <PositionedNodeToolbar nodeId={nodeId}>
+    <PositionedNodeToolbar nodeId={nodeId} visible={visible}>
       <div
         role="toolbar"
         aria-label={uiText("图片操作")}
-        className="flex select-none items-center gap-1 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 duration-150 motion-reduce:animate-none"
+        className="flex select-none items-center gap-1 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-md"
         onPointerDown={(event) => event.stopPropagation()}
         onPointerEnter={hoverEnabled ? onPointerEnter : undefined}
         onPointerLeave={hoverEnabled ? onPointerLeave : undefined}

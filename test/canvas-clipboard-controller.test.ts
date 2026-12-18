@@ -62,6 +62,8 @@ function Harness(props: {
   onPasteImages: (items: CanvasClipboardItem[]) => void;
   onDropImages: (payload: CanvasClipboardDropPayload) => void;
   createText?: (position: { x: number; y: number }, text: string) => void;
+  createLink?: (position: { x: number; y: number }, url: string) => void;
+  onPasteCodeFiles?: (files: File[], position: { x: number; y: number }) => void;
   notifyCopied: (count: number, shortcut: string) => void;
   notify: (message: string) => void;
 }): React.ReactElement {
@@ -203,6 +205,39 @@ describe("canvas clipboard controller", () => {
     dispatchClipboard("paste", clipboardData({ files: [file] }));
     expect(onDropImages).toHaveBeenLastCalledWith({ files: [file], imageUrls: [], position: undefined });
     expect(recordCanvasChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("粘贴独立网址创建链接，普通文字保持文本且输入框不截获", async () => {
+    const createLink = vi.fn();
+    const { createText, recordCanvasChange } = await renderHarness({ createLink });
+    dispatchClipboard("paste", clipboardData({ text: "  https://example.com/reference  " }));
+    expect(createLink).toHaveBeenCalledWith({ x: 250, y: 175 }, "https://example.com/reference");
+    expect(createText).not.toHaveBeenCalled();
+    expect(recordCanvasChange).toHaveBeenCalledOnce();
+    for (const text of ["参考 https://example.com", "https://example.com/path words", "javascript:alert(1)"]) {
+      dispatchClipboard("paste", clipboardData({ text }));
+      expect(createText).toHaveBeenLastCalledWith({ x: 250, y: 175 }, text);
+    }
+    const input = document.createElement("textarea"); host?.append(input);
+    const event = dispatchClipboard("paste", clipboardData({ text: "https://example.com" }), input);
+    expect(event.defaultPrevented).toBe(false);
+    expect(createLink).toHaveBeenCalledOnce();
+  });
+
+  it("粘贴前端文件创建Canvas，保留混合图片并跳过文本回退", async () => {
+    const onPasteCodeFiles = vi.fn();
+    const { createText, onDropImages } = await renderHarness({ onPasteCodeFiles });
+    const html = new File(["<h1>Hi</h1>"], "index.html", { type: "text/html" });
+    const vue = new File(["<template>Hi</template>"], "App.vue");
+    const image = new File(["png"], "ref.png", { type: "image/png" });
+    const event = dispatchClipboard("paste", clipboardData({ files: [html, vue, image], text: "index.html" }));
+    expect(event.defaultPrevented).toBe(true);
+    expect(onPasteCodeFiles).toHaveBeenCalledWith([html, vue], { x: 250, y: 175 });
+    expect(onDropImages).toHaveBeenCalledWith({ files: [image], imageUrls: [], position: { x: 250, y: 175 } });
+    expect(createText).not.toHaveBeenCalled();
+    const input = document.createElement("textarea"); host?.append(input);
+    expect(dispatchClipboard("paste", clipboardData({ files: [html] }), input).defaultPrevented).toBe(false);
+    expect(onPasteCodeFiles).toHaveBeenCalledOnce();
   });
 
   it("creates a text node for plain text and URL fallback at pointer or center", async () => {

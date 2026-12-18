@@ -225,6 +225,7 @@ export function createAssistantInstructionSender({
           .map(({ role, content, assistantContext }) => ({ role, content: assistantContext ?? content })),
         conversationId: assistantConversationId,
         recordInHistory: showUserMessage,
+        ...(background ? { adviceOnly: true } : {}),
         assistantSurface,
         ...(isUiDesignMode ? { assistantScenario: "ui-design" as const } : {}),
         memoryQuery: {
@@ -233,12 +234,20 @@ export function createAssistantInstructionSender({
           ...(input.sceneId ? { sceneId: input.sceneId } : {})
         },
         workflowMode: assistantSurface === "canvas-edit" ? "edit" : input.workflowMode,
-        agentMode: assistantSurface === "comic-drama"
-          || (assistantAgentModeEnabled && assistantSurface === "canvas-prompt")
+        agentMode: !background && (assistantSurface === "comic-drama"
+          || (assistantAgentModeEnabled && assistantSurface === "canvas-prompt"))
       } satisfies CollaborateSceneRequest;
 
       assistantStreamRef.current = startSceneCollaborationStream(request, createAssistantStreamHandlers({
         assistantRequestVersionRef, setAssistantMessages, setAssistantActivity, assistantBackgroundRequestRef, setAssistantHasUnreadResult, setAssistantInteraction, setAssistantValue, setAssistantStreaming, assistantStreamRef, requestVersion, assistantMessageId, instruction, assistantOpenRef, onAssistantCreditsUsed, t, onResult: (result) => {
+          // 后台建议只更新消息，避免旧服务返回的操作弹框或清空正在输入的草稿。
+          if (background) {
+            setAssistantMessages((current) => current.map((item) => item.id === assistantMessageId
+              ? { ...item, content: result.message, streaming: false } : item));
+            setAssistantStreaming(false);
+            assistantStreamRef.current = null;
+            return;
+          }
           if (assistantSurface === "comic-drama") receiveComicDramaAgentResult(result, assistantMessageId, instruction);
           else receivePromptAssistantResult(result, assistantMessageId, previous);
         }
@@ -255,7 +264,7 @@ export function createAssistantInstructionSender({
         item.id === assistantMessageId
           ? {
             ...settleFailedAssistantMessage(item, message),
-            receipt: {
+            receipt: background ? undefined : {
               label: t("assistant.retry.checkState"),
               actions: [{
                 label: t("assistant.retry.edit"),

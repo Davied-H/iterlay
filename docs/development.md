@@ -7,6 +7,7 @@
 Requirements:
 
 - Node.js **22.12+** and **pnpm 10**.
+- The desktop runtime uses Electron **45**, requires **macOS 13** or newer, and writes clipboard data through the asynchronous `ClipboardItem` API.
 - On macOS, Xcode Command Line Tools (`xcode-select --install`). The native image-layer component uses the macOS 14 SDK.
 
 ```bash

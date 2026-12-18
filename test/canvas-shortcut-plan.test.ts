@@ -265,8 +265,8 @@ describe("canvas shortcut planning", () => {
 });
 
 describe("toolbar creation shortcuts", () => {
-  const availableCreateTypes = ["generation", "video-generation", "text"] as const;
-  it.each([["I", "generation"], ["V", "video-generation"], ["T", "text"]] as const)("creates a %s card through the command pipeline", (key, nodeType) => {
+  const availableCreateTypes = ["generation", "video-generation", "text", "note", "link", "canvas"] as const;
+  it.each([["I", "generation"], ["V", "video-generation"], ["T", "text"], ["N", "note"], ["L", "link"], ["C", "canvas"]] as const)("creates a %s card through the command pipeline", (key, nodeType) => {
     expect(plan({ key, shiftKey: true }, { availableCreateTypes })).toMatchObject({ type: "command", command: { type: "create-node", nodeType } });
   });
   it.each([

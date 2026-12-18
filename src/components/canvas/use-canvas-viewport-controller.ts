@@ -85,6 +85,8 @@ export function useCanvasViewportController({
   const preserveViewportNodeIdsRef = useRef(preserveViewportNodeIds);
   const selectionTargetIdsRef = useRef(selectionTargetIds);
   const previousRightRailInsetRef = useRef(rightRailInset);
+  const completedFocusRef = useRef<string | null>(null);
+  const completedSelectionRef = useRef<string | null>(null);
   const focusFrameRef = useRef<number | null>(null);
   const selectionFrameRef = useRef<number | null>(null);
   imageNodeIdsRef.current = imageNodeIds;
@@ -155,12 +157,15 @@ export function useCanvasViewportController({
 
   useEffect(() => {
     if (!focusKey || !focusNonce) return;
+    const request = `${focusKey}::${focusNonce}`;
+    if (completedFocusRef.current === request) return;
     updateNodes((current) => current.map((node) => ({ ...node, selected: node.id === focusKey })));
     if (focusFrameRef.current !== null) cancelAnimationFrame(focusFrameRef.current);
     focusFrameRef.current = requestAnimationFrame(() => {
       focusFrameRef.current = null;
       const target = getNodes().find((node) => node.id === focusKey);
       if (!target) return;
+      completedFocusRef.current = request;
       if (target.type === "videoGenerationNode") {
         const bottomInset = getSelectionBottomInset
           ? getSelectionBottomInset()
@@ -188,6 +193,8 @@ export function useCanvasViewportController({
   useEffect(() => {
     const currentSelectionTargetIds = selectionTargetIdsRef.current;
     if (!currentSelectionTargetIds?.length || !selectionTargetNonce) return;
+    const request = `${selectionTargetSignature}::${selectionTargetNonce}`;
+    if (completedSelectionRef.current === request) return;
     const targetIdSet = new Set(currentSelectionTargetIds);
     const targets = getNodes().filter((node) => targetIdSet.has(node.id));
     updateNodes((current) => current.map((node) => ({ ...node, selected: targetIdSet.has(node.id) })));
@@ -195,6 +202,7 @@ export function useCanvasViewportController({
     if (selectionFrameRef.current !== null) cancelAnimationFrame(selectionFrameRef.current);
     selectionFrameRef.current = requestAnimationFrame(() => {
       selectionFrameRef.current = null;
+      completedSelectionRef.current = request;
       void fitView({
         nodes: [...targets],
         padding: 0.18,

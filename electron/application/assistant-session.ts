@@ -25,6 +25,7 @@ export function createAssistantSessionService(dependencies: AssistantSessionDepe
     void memories.record(input).catch((error) => console.warn("记录助手记忆失败。", error));
   };
   const prepareMemoryRequest = async (request: CollaborateSceneRequest): Promise<CollaborateSceneRequest> => {
+    if (request.assistantMode === "normal") return request;
     const currentSettings = settings.getSettings();
     if (!currentSettings.memoryEnabled) return { ...request, memoryContext: [] };
     const queryText = [request.instruction, ...request.currentFields.map((field) => field.value)]
@@ -54,6 +55,7 @@ export function createAssistantSessionService(dependencies: AssistantSessionDepe
     const referenceImages = await Promise.all(
       validated.referenceImages.map((reference, index) => normalizeReference(reference, index, perReferenceBudget))
     );
+    if (validated.assistantMode === "normal") return { ...validated, referenceImages };
     return prepareMemoryRequest({ ...validated, referenceImages,
       screenCaptureAvailable: validated.assistantSurface !== "comic-drama" && settings.getSettings().assistantScreenAccess !== "deny" });
   };

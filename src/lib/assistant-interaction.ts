@@ -5,7 +5,7 @@ import type {
   SceneAssistantInteraction
 } from "@shared/types";
 
-const ASSISTANT_SUPPLEMENT_KEY_PREFIX = "__assistant-supplement__:";
+import { ASSISTANT_INTERACTION_SUPPLEMENT_PREFIX } from "@shared/assistant";
 
 export interface AssistantConfirmationPreviewItem {
   label?: string;
@@ -80,7 +80,7 @@ export function buildTemplateExampleReviewConfirmationPreview(
 }
 
 export function assistantInteractionSupplementKey(fieldId: string): string {
-  return `${ASSISTANT_SUPPLEMENT_KEY_PREFIX}${fieldId}`;
+  return `${ASSISTANT_INTERACTION_SUPPLEMENT_PREFIX}${fieldId}`;
 }
 
 export function resolveAssistantInteraction(

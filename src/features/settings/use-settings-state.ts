@@ -34,7 +34,7 @@ const [theme, setTheme] = useState<UiTheme>(() => {
 const [promptDockAutoCollapse, setPromptDockAutoCollapse] = useState(false);
 const [advancedVideoModesEnabled, setAdvancedVideoModesEnabled] = useState(false);
 const [canvasThumbnailPreview, setCanvasThumbnailPreview] = useState(true);
-const [canvasMinimapVisible, setCanvasMinimapVisible] = useState(true);
+const [canvasMinimapVisible, setCanvasMinimapVisible] = useState(false);
 const [boardCommentsEnabled, setBoardCommentsEnabled] = useState(false);
 const [boardGalleryEnabled, setBoardGalleryEnabled] = useState(false);
 const [canvasImageToolbarOnHover, setCanvasImageToolbarOnHover] = useState(false);
@@ -56,7 +56,6 @@ const [piAgentSkillPaths, setPiAgentSkillPaths] = useState<string[]>([]);
 const [piAgentExtensionPaths, setPiAgentExtensionPaths] = useState<string[]>([]);
 const [piAgentCustomSkillPaths, setPiAgentCustomSkillPaths] = useState<string[]>([]);
 const [piAgentCustomExtensionPaths, setPiAgentCustomExtensionPaths] = useState<string[]>([]);
-const [piAgentMaxTurns, setPiAgentMaxTurns] = useState(12);
 const [piAgentWebSearchMaxResults, setPiAgentWebSearchMaxResults] = useState(5);
 const [boardAssistantAwarenessEnabled, setBoardAssistantAwarenessEnabled] = useState(true);
 const [boardAssistantIntentSuggestionsEnabled, setBoardAssistantIntentSuggestionsEnabled] = useState(true);
@@ -128,8 +127,6 @@ return {
     setPiAgentCustomSkillPaths,
     piAgentCustomExtensionPaths,
     setPiAgentCustomExtensionPaths,
-    piAgentMaxTurns,
-    setPiAgentMaxTurns,
     piAgentWebSearchMaxResults,
     setPiAgentWebSearchMaxResults,
     boardAssistantAwarenessEnabled,

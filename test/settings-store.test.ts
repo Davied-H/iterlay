@@ -5,6 +5,24 @@ import { describe,expect,it } from "vitest";
 import { normalizeProvider,SettingsStore } from "../electron/storage/settings-store.js";
 
 describe("SettingsStore provider normalization", () => {
+  it("discards a legacy Agent turn limit while retaining tool permissions", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "iterlay-settings-"));
+    try {
+      await writeFile(path.join(directory, "settings.json"), JSON.stringify({
+        providers: [], activeProviderId: "", theme: "dark",
+        piAgentMaxTurns: 4, piAgentBuiltinTools: ["read"], piAgentWebSearchMaxResults: 8
+      }), "utf8");
+      const store = new SettingsStore(directory);
+      const settings = store.getSettings();
+      expect(settings).not.toHaveProperty("piAgentMaxTurns");
+      expect(settings).toMatchObject({ theme: "dark", piAgentBuiltinTools: ["read"], piAgentWebSearchMaxResults: 8 });
+      store.saveSettings(settings);
+      expect(new SettingsStore(directory).getSettings()).not.toHaveProperty("piAgentMaxTurns");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("migrates the legacy board-only Agent switch to the global assistant switch", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "iterlay-settings-"));
     try {
@@ -313,15 +331,15 @@ describe("SettingsStore provider normalization", () => {
     }
   );
 
-  it("defaults the canvas minimap to visible and persists an explicit opt-out", async () => {
+  it("defaults the canvas minimap to hidden and persists an explicit opt-in", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "iterlay-settings-"));
     try {
       const store = new SettingsStore(directory);
       const defaults = store.getSettings();
-      expect(defaults.canvasMinimapVisible).toBe(true);
+      expect(defaults.canvasMinimapVisible).toBe(false);
 
-      store.saveSettings({ ...defaults, canvasMinimapVisible: false });
-      expect(new SettingsStore(directory).getSettings().canvasMinimapVisible).toBe(false);
+      store.saveSettings({ ...defaults, canvasMinimapVisible: true });
+      expect(new SettingsStore(directory).getSettings().canvasMinimapVisible).toBe(true);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -408,7 +426,7 @@ describe("SettingsStore provider normalization", () => {
       expect(defaults.piAgentBuiltinTools).toEqual(["read", "grep", "find", "ls"]);
       expect(defaults.piAgentIterlayTools).toHaveLength(28);
       expect(defaults.piAgentIterlayTools).toEqual(expect.arrayContaining(["create_canvas", "update_canvas"]));
-      expect(defaults.piAgentMaxTurns).toBe(12);
+      expect(defaults).not.toHaveProperty("piAgentMaxTurns");
       expect(defaults.piAgentWebSearchMaxResults).toBe(5);
       expect(defaults.boardAssistantAwarenessEnabled).toBe(true);
       expect(defaults.boardAssistantIntentSuggestionsEnabled).toBe(true);
@@ -423,7 +441,6 @@ describe("SettingsStore provider normalization", () => {
         piAgentIterlayTools: ["get_board"],
         piAgentSkillPaths: ["/tmp/skill/SKILL.md"],
         piAgentExtensionPaths: ["/tmp/extension.ts"],
-        piAgentMaxTurns: 20,
         piAgentWebSearchMaxResults: 8,
         boardAssistantAwarenessEnabled: false,
         boardAssistantIntentSuggestionsEnabled: false,
@@ -437,7 +454,6 @@ describe("SettingsStore provider normalization", () => {
         piAgentIterlayTools: ["get_board"],
         piAgentSkillPaths: ["/tmp/skill/SKILL.md"],
         piAgentExtensionPaths: ["/tmp/extension.ts"],
-        piAgentMaxTurns: 20,
         piAgentWebSearchMaxResults: 8,
         boardAssistantAwarenessEnabled: false,
         boardAssistantIntentSuggestionsEnabled: false,

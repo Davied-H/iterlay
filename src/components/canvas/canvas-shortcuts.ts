@@ -2,6 +2,9 @@ export type CanvasShortcutAction =
   | "create-image"
   | "create-video"
   | "create-text"
+  | "create-note"
+  | "create-link"
+  | "create-canvas"
   | "select-all"
   | "undo"
   | "redo"
@@ -52,6 +55,9 @@ export function resolveCanvasShortcut(input: CanvasShortcutInput): CanvasShortcu
     if (key === "i") return "create-image";
     if (key === "v") return "create-video";
     if (key === "t") return "create-text";
+    if (key === "n") return "create-note";
+    if (key === "l") return "create-link";
+    if (key === "c") return "create-canvas";
     return null;
   }
 

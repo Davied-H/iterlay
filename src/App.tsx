@@ -1,3 +1,5 @@
+import { findVacantCanvasPosition } from "@/components/canvas/canvas-vacant-position";
+import { projectedWorkflowNodeType, projectedWorkflowNodeSize } from "@/components/canvas/canvas-node-projection";
 import { useAgentSelection } from "@/features/boards/use-agent-selection";
 import { normalizeCanvasColor } from "@shared/canvas-appearance";
 import { addImageBackground } from "@/lib/image-background";
@@ -523,8 +525,6 @@ export default function App(): React.ReactElement {
   setPiAgentCustomSkillPaths,
   piAgentCustomExtensionPaths,
   setPiAgentCustomExtensionPaths,
-  piAgentMaxTurns,
-  setPiAgentMaxTurns,
   piAgentWebSearchMaxResults,
   setPiAgentWebSearchMaxResults,
   boardAssistantAwarenessEnabled,
@@ -999,9 +999,10 @@ export default function App(): React.ReactElement {
     activeBoard: activeBoardRef, deletedBoardIds: deletedBoardIdsRef,
     images: imagesRef, workflowNodes: workflowNodesRef, layout: canvasStateRef,
     thumbnail: boardThumbnailRef, detailCache: boardDetailCacheRef, getApi: getWorkbenchApi,
-    onSummary: (summary) => setBoards((current) => sortBoardsByRecentUse(
-      current.map((item) => item.id === summary.id ? summary : item)
-    )),
+    onSummary: (summary) => setBoards((current) => {
+      const others = current.filter((item) => item.id !== summary.id);
+      return summary.draft ? others : sortBoardsByRecentUse([...others, summary]);
+    }),
     onRebased: (saved, submitted) => {
       if (activeBoardRef.current?.id !== saved.id) return;
       rebaseCanvasHistory(saved, submitted);
@@ -1315,6 +1316,7 @@ export default function App(): React.ReactElement {
           viewport: detail.viewport
         };
         // Async callers may submit generation before React commits this board switch.
+        const previousId = imagesRef.current.some((image) => image.pending) ? undefined : activeBoardRef.current?.id;
         activeBoardRef.current = openedBoard;
         imagesRef.current = restored;
         setActiveBoard(openedBoard);
@@ -1378,7 +1380,7 @@ export default function App(): React.ReactElement {
         // body 上残留 pointer-events:none，导致全界面不可点击。
         if (!opts?.keepLibraryOpen) setLibraryOpen(false);
         const api = getWorkbenchApi();
-        if (api) void api.setLastOpenedBoard(detail.id);
+        if (api) void api.setLastOpenedBoard(detail.id, previousId);
         stageControls.set({ opacity: 1 });
       } catch (error) {
         if (requestSequence === boardOpenSequenceRef.current) reportWorkbenchError(error);
@@ -1700,7 +1702,7 @@ export default function App(): React.ReactElement {
         setPromptDockAutoCollapse(settings.promptDockAutoCollapse ?? false);
         setAdvancedVideoModesEnabled(settings.advancedVideoModesEnabled ?? false);
         setCanvasThumbnailPreview(settings.canvasThumbnailPreview ?? true);
-        setCanvasMinimapVisible(settings.canvasMinimapVisible ?? true);
+        setCanvasMinimapVisible(settings.canvasMinimapVisible ?? false);
         setBoardCommentsEnabled(settings.boardCommentsEnabled ?? false);
         setBoardGalleryEnabled(settings.boardGalleryEnabled ?? false);
         setCanvasImageToolbarOnHover(settings.canvasImageToolbarOnHover ?? false);
@@ -1719,7 +1721,6 @@ export default function App(): React.ReactElement {
         setPiAgentExtensionPaths(settings.piAgentExtensionPaths ?? []);
         setPiAgentCustomSkillPaths(settings.piAgentCustomSkillPaths ?? []);
         setPiAgentCustomExtensionPaths(settings.piAgentCustomExtensionPaths ?? []);
-        setPiAgentMaxTurns(settings.piAgentMaxTurns ?? 12);
         setPiAgentWebSearchMaxResults(settings.piAgentWebSearchMaxResults ?? 5);
         setBoardAssistantAwarenessEnabled(settings.boardAssistantAwarenessEnabled ?? true);
         setBoardAssistantIntentSuggestionsEnabled(settings.boardAssistantIntentSuggestionsEnabled ?? true);
@@ -1808,7 +1809,6 @@ export default function App(): React.ReactElement {
     setPiAgentCustomSkillPaths,
     setPiAgentExtensionPaths,
     setPiAgentIterlayTools,
-    setPiAgentMaxTurns,
     setPiAgentSkillPaths,
     setPiAgentWebSearchMaxResults,
     setPromptDockAutoCollapse,
@@ -2025,7 +2025,6 @@ export default function App(): React.ReactElement {
   changePiAgentExtensionPaths,
   changePiAgentCustomSkillPaths,
   changePiAgentCustomExtensionPaths,
-  changePiAgentMaxTurns,
   changePiAgentWebSearchMaxResults,
   changeBoardAssistantIntentSuggestionCount,
   changeEditSmartSuggestionsEnabled,
@@ -2058,8 +2057,7 @@ export default function App(): React.ReactElement {
     const api = getWorkbenchApi();
     if (!api) return;
     try {
-      const board = await api.createBoard();
-      await refreshBoards();
+      const board = await api.createBoard(undefined, true);
       await openBoard(board.id, undefined, { resetPromptDraft: true });
       toast.success(translateSourceText("已创建「{{ui:0}}」", [board.name]));
     } catch (error) {
@@ -2536,9 +2534,9 @@ export default function App(): React.ReactElement {
     };
     const videoProvider = videoProviders.find((provider) => provider.id === activeVideoProviderId) ?? videoProviders[0];
     const node: CanvasPersistedNode = type === "canvas"
-      ? { ...base, type: "canvas", title: "Canvas", framework: initial?.framework ?? "html", code: initial?.code ?? CANVAS_STARTERS[initial?.framework ?? "html"] }
+      ? { ...base, type: "canvas", title: initial?.title ?? "Canvas", framework: initial?.framework ?? "html", code: initial?.code ?? CANVAS_STARTERS[initial?.framework ?? "html"] }
       : type === "link"
-      ? { ...base, type: "link", title: initial?.title ?? "", url: initial?.url ?? "", description: initial?.description ?? "", viewMode: initial?.viewMode, cardWidth: initial?.cardWidth, previewWidth: initial?.previewWidth, previewHeight: initial?.previewHeight, displayWidth: initial?.displayWidth ?? 360, displayHeight: initial?.displayHeight ?? 216 }
+      ? { ...base, type: "link", title: initial?.title ?? "", url: initial?.url ?? "", description: initial?.description ?? "", viewMode: initial?.viewMode ?? "preview", cardWidth: initial?.cardWidth, previewWidth: initial?.previewWidth, previewHeight: initial?.previewHeight, displayWidth: initial?.displayWidth ?? (initial?.viewMode === "card" ? 360 : 800), displayHeight: initial?.displayHeight ?? (initial?.viewMode === "card" ? 216 : 560) }
       : type === "text" || type === "note"
       ? { ...base, type: "text", title: initial?.title ?? (type === "note" ? "便签" : "文本"), text: initial?.text ?? "", presentation: type === "note" ? "note" : initial?.presentation ?? "plain", textStyle: initial?.textStyle, backgroundColor: initial?.backgroundColor, heightMode: initial?.heightMode ?? "auto", displayWidth: initial?.displayWidth ?? 320, displayHeight: initial?.displayHeight ?? (type === "note" ? 220 : 48) }
       : type === "generation" ? {
@@ -2583,11 +2581,29 @@ export default function App(): React.ReactElement {
         purpose: "", scene: "", action: "", dialogue: "", emotion: "", visualDirection: "", cameraDirection: "", durationSeconds: 6
       } }];
     }
-    setWorkflowNodes((current) => {
-      const next = [...current, node];
-      workflowNodesRef.current = next;
-      return next;
-    });
+    const positions = canvasStateRef.current.positions;
+    const workflowRect = (item: CanvasPersistedNode) => {
+      const saved = positions[item.id];
+      const defaults = item.type === "link" && item.viewMode !== "card"
+        ? { width: 800, height: 560 } : projectedWorkflowNodeSize(projectedWorkflowNodeType(item));
+      return { x: saved?.x ?? item.x, y: saved?.y ?? item.y,
+        width: saved?.width ?? item.displayWidth ?? defaults.width,
+        height: saved?.height ?? item.displayHeight ?? defaults.height };
+    };
+    const obstacles = [
+      ...workflowNodesRef.current.map(workflowRect),
+      ...imagesRef.current.map(image => {
+        const saved = positions[image.id];
+        const width = saved?.width ?? IMAGE_NODE_WIDTH;
+        return { x: saved?.x ?? image.placementPosition?.x ?? 0, y: saved?.y ?? image.placementPosition?.y ?? 0,
+          width, height: saved?.height ?? (image.width && image.height ? width * image.height / image.width : width) };
+      })
+    ];
+    Object.assign(node, findVacantCanvasPosition(workflowRect(node), obstacles));
+    // 同一事件中连续创建时，后续节点立即把本节点作为障碍物。
+    const nextNodes = [...workflowNodesRef.current, node];
+    workflowNodesRef.current = nextNodes;
+    setWorkflowNodes(nextNodes);
     if (isComicDramaNode(node)) {
       setComicDramaSnapshot((current) => current ? { ...current, nodes: [...current.nodes, node] } : current);
     }
@@ -2595,6 +2611,7 @@ export default function App(): React.ReactElement {
       setSelectionTarget({ ids: [node.id], nonce: Date.now() });
     }
     if (initial?.focusOnCreate) {
+      setSelectionTarget(null);
       setFocusTarget((current) => ({ key: node.id, nonce: (current?.nonce ?? 0) + 1 }));
     }
     scheduleBoardSave();
@@ -3454,10 +3471,11 @@ export default function App(): React.ReactElement {
     getWorkbenchApi, refreshCreditStatus, dataUrlToReferencePayload, saveScene, updateScene });
 
   const openLibrary = useCallback((initialTab?: LibraryInitialTab): void => {
+    void flushBoardSave().catch(reportWorkbenchError);
     setLibraryInitialTab(initialTab);
     setLibraryNavigationNonce((value) => value + 1);
     setLibraryOpen(true);
-  }, []);
+  }, [flushBoardSave, reportWorkbenchError]);
 
   const changePrompt = useCallback((prompt: string): void => {
     setInput((current) => ({
@@ -5112,18 +5130,10 @@ export default function App(): React.ReactElement {
     [getWorkbenchApi, reportWorkbenchError, saveImagesAsZip, setStatus, sliceTargetId]
   );
 
-  const [continuationAgent, setContinuationAgent] = useState("Codex");
   const [agentContinuing, setAgentContinuing] = useState(false);
   const agentContinuingRef = useRef(false);
-  useEffect(() => {
-    let cancelled = false;
-    void getImageWorkbenchApi().getSettings().then(settings => {
-      if (!cancelled) setContinuationAgent(settings.defaultCodingAgent === "claude-code" ? "Claude Code" : "Codex");
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [settingsOpen]);
 
-  async function continueInAgent(): Promise<void> {
+  async function continueInAgent(agent: "codex" | "claude-code"): Promise<void> {
     if (agentContinuingRef.current) return;
     const boardId = activeBoardRef.current?.id;
     if (!boardId) return;
@@ -5131,7 +5141,7 @@ export default function App(): React.ReactElement {
     setAgentContinuing(true);
     try {
       await persistBoard();
-      const result = await getImageWorkbenchApi().handoffToAgent({ boardId, nodeIds: selectedCanvasNodeIds });
+      const result = await getImageWorkbenchApi().handoffToAgent({ boardId, nodeIds: selectedCanvasNodeIds, agent });
       toast.success(translateSourceText(result.delivery === "draft" ? "已打开 Codex 草稿，发送后继续。" : "已打开 Claude Code，可继续当前画板。"));
     } catch (error) { reportWorkbenchError(error); }
     finally { agentContinuingRef.current = false; setAgentContinuing(false); }
@@ -5612,8 +5622,7 @@ export default function App(): React.ReactElement {
           onBatchDownload={() => {
             void saveImagesAsZip(imagesRef.current.filter((image) => !image.pending));
           }}
-          onContinueInAgent={() => void continueInAgent()}
-          agentName={continuationAgent}
+          onContinueInAgent={(agent) => void continueInAgent(agent)}
           agentBusy={agentContinuing}
           onOpenImageDelivery={()=>void openImageDelivery()}
           onExportBoard={() => {
@@ -5818,6 +5827,24 @@ export default function App(): React.ReactElement {
                 thumbFor={getImageThumbnail}
                 onFocusImage={focusCommentImage}
                 onDeleteComment={deleteComment}
+                onExportComments={async () => {
+                  const boardId = activeBoardRef.current?.id;
+                  if (!boardId) throw new Error("请先打开要导入或导出评论的画板。");
+                  await flushBoardSave();
+                  const result = await getImageWorkbenchApi().exportComments(boardId);
+                  if (result.ok && result.path) {
+                    iterlayToast.exported({ title: translateSourceText("评论已导出"), path: result.path });
+                  }
+                }}
+                onImportComments={async (data) => {
+                  const boardId = activeBoardRef.current?.id;
+                  if (!boardId) throw new Error("请先打开要导入或导出评论的画板。");
+                  await flushBoardSave();
+                  const api = getImageWorkbenchApi();
+                  const result = await api.importCommentsData(boardId, data);
+                  setComments(await api.listComments());
+                  return result;
+                }}
                 onHandoffToAgent={async () => {
                   const boardId = activeBoardRef.current?.id;
                   if (!boardId) throw new Error("请先打开要修改的画板。");
@@ -6026,8 +6053,9 @@ export default function App(): React.ReactElement {
                 imageProviders={providers}
                 activeImageProviderId={activeProviderId}
                 activeImageModel={input.model}
-                activeVideoModelLabel={(videoProviders.find((provider) => provider.id === activeVideoProviderId) ?? videoProviders[0])?.model}
                 onSelectImageModel={selectActiveProvider}
+                textProviders={textProviders}
+                activeTextProviderId={activeTextProviderId}
                 initialTab={libraryInitialTab}
                 initialSceneRequest={libraryInitialSceneRequest}
                 playAssetLibraryEntrance={!assetLibraryEntrancePlayedRef.current}
@@ -6268,8 +6296,6 @@ export default function App(): React.ReactElement {
              onPiAgentCustomSkillPathsChange={changePiAgentCustomSkillPaths}
              piAgentCustomExtensionPaths={piAgentCustomExtensionPaths}
              onPiAgentCustomExtensionPathsChange={changePiAgentCustomExtensionPaths}
-             piAgentMaxTurns={piAgentMaxTurns}
-             onPiAgentMaxTurnsChange={changePiAgentMaxTurns}
              piAgentWebSearchMaxResults={piAgentWebSearchMaxResults}
              onPiAgentWebSearchMaxResultsChange={changePiAgentWebSearchMaxResults}
             boardAssistantAwarenessEnabled={boardAssistantAwarenessEnabled}

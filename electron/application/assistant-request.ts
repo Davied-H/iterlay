@@ -1,6 +1,8 @@
 import type { CollaborateSceneRequest, AssistantConversationMessage, TemplateExtractionScenario } from "../../shared/types.js";
 import { MAX_MANAGED_IMAGE_BYTES } from "../storage/asset-store.js";
 import { ProviderError } from "../providers/errors.js";
+import { isCreationAgentId } from "../../shared/creation-agent.js";
+import { isAssistantMode, stripNormalContext } from "../../shared/assistant-mode.js";
 
 const MAX_SCENE_REFERENCE_COUNT = 4;
 const MAX_SCENE_REFERENCE_BYTES = MAX_MANAGED_IMAGE_BYTES;
@@ -19,6 +21,18 @@ export function validateSceneCollaborationRequest(input: unknown): CollaborateSc
     throw new ProviderError("INVALID_REQUEST", "图片场景大师请求格式无效。");
   }
   const request = input as Record<string, unknown>;
+  if (request.assistantMode !== undefined && (!isAssistantMode(request.assistantMode) || request.creationWorkflow !== true)) {
+    throw new ProviderError("INVALID_REQUEST", "助手模式无效。");
+  }
+  if (request.contextGeneration !== undefined && (!Number.isSafeInteger(request.contextGeneration) || Number(request.contextGeneration) < 0 || Number(request.contextGeneration) > 1_000_000)) {
+    throw new ProviderError("INVALID_REQUEST", "助手上下文版本无效。");
+  }
+  if (request.agentRuntime !== undefined && (!isCreationAgentId(request.agentRuntime) || request.creationWorkflow !== true)) {
+    throw new ProviderError("INVALID_REQUEST", "请选择有效的创作 Agent。");
+  }
+  if (request.agentModel !== undefined && (typeof request.agentModel !== "string" || !request.agentModel.trim() || request.agentModel.length > 256 || Array.from(request.agentModel).some(char => char.charCodeAt(0) < 32))) {
+    throw new ProviderError("INVALID_REQUEST", "Agent 模型无效。");
+  }
   if (request.locale !== undefined && request.locale !== "en-US" && request.locale !== "zh-CN") {
     throw new ProviderError("INVALID_REQUEST", "AI 助手收到无效的界面语言。");
   }
@@ -171,7 +185,11 @@ export function validateSceneCollaborationRequest(input: unknown): CollaborateSc
   if (!instruction && referenceImages.length === 0 && currentFields.length === 0) {
     throw new ProviderError("INVALID_REQUEST", "请输入创作要求、上传参考图，或先填写场景字段。");
   }
-  return {
+  return stripNormalContext({
+    ...(isCreationAgentId(request.agentRuntime) ? { agentRuntime: request.agentRuntime } : {}),
+    ...(isAssistantMode(request.assistantMode) ? { assistantMode: request.assistantMode } : {}),
+    ...(typeof request.contextGeneration === "number" ? { contextGeneration: request.contextGeneration } : {}),
+    ...(typeof request.agentModel === "string" ? { agentModel: request.agentModel.trim() } : {}),
     instruction,
     locale: request.locale === "en-US" ? "en-US" : "zh-CN",
     referenceImages,
@@ -186,6 +204,7 @@ export function validateSceneCollaborationRequest(input: unknown): CollaborateSc
     ...(typeof request.conversationId === "string" && request.conversationId.trim()
       ? { conversationId: request.conversationId.trim().slice(0, 128) }
       : {}),
+    ...(request.adviceOnly === true ? { adviceOnly: true } : {}),
     ...(request.recordInHistory === false ? { recordInHistory: false } : {}),
     ...(memoryQuery && Object.keys(memoryQuery).length > 0 ? { memoryQuery } : {}),
     ...(
@@ -207,7 +226,7 @@ export function validateSceneCollaborationRequest(input: unknown): CollaborateSc
       ? { textProviderId: request.textProviderId.trim() }
       : {}),
     ...(request.agentMode === true ? { agentMode: true } : {})
-  };
+  });
 }
 
 function assertSceneReferenceBase64(value: string, index: number): void {

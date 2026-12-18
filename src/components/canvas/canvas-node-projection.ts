@@ -1,3 +1,4 @@
+import { findVacantCanvasPosition } from "./canvas-vacant-position";
 import type { Edge, Node } from "@xyflow/react";
 import type {
   BoardGenerationNode,
@@ -187,10 +188,10 @@ export function projectCanvasNodes(input: CanvasNodeProjectionInput): CanvasNode
       ?? persistedPosition
       ?? { x: maxRight + NODE_GAP, y: minTop };
     const type = projectedWorkflowNodeType(workflowNode);
-    const defaults = workflowNode.type === "link" && workflowNode.viewMode === "preview"
+    const defaults = workflowNode.type === "link" && workflowNode.viewMode !== "card"
       ? { width: 800, height: 560 } : projectedWorkflowNodeSize(type);
-    const plainText = workflowNode.type === "link" || (workflowNode.type === "text" && (workflowNode.presentation === "plain" || workflowNode.presentation === "note"));
-    const width = plainText ? workflowNode.displayWidth ?? defaults.width : defaults.width;
+    const usesDisplayWidth = workflowNode.type === "canvas" || workflowNode.type === "link" || (workflowNode.type === "text" && (workflowNode.presentation === "plain" || workflowNode.presentation === "note"));
+    const width = usesDisplayWidth ? workflowNode.displayWidth ?? defaults.width : defaults.width;
     const defaultHeight = workflowNode.type === "text" && workflowNode.presentation === "plain" ? 48 : defaults.height;
     const videoMedia = workflowNode.type === "video"
       ? "video" in workflowNode ? workflowNode.video
@@ -323,7 +324,7 @@ function parseVideoAspectRatio(value: string | undefined): number | undefined {
   return width > 0 && height > 0 ? width / height : undefined;
 }
 
-function projectedWorkflowNodeType(node: CanvasWorkflowNode): "codeCanvasNode" | "textNode" | "noteNode" | "linkNode" | "generationNode" | "videoNode" | "videoGenerationNode" | "comicSettingNode" | "comicCharacterNode" | "comicSegmentNode" | "comicDramaEntryNode" | "videoSequenceEntryNode" {
+export function projectedWorkflowNodeType(node: CanvasWorkflowNode): "codeCanvasNode" | "textNode" | "noteNode" | "linkNode" | "generationNode" | "videoNode" | "videoGenerationNode" | "comicSettingNode" | "comicCharacterNode" | "comicSegmentNode" | "comicDramaEntryNode" | "videoSequenceEntryNode" {
   if (node.type === "canvas") return "codeCanvasNode";
   if (node.type === "text") return node.presentation === "note" ? "noteNode" : "textNode";
   if (node.type === "link") return "linkNode";
@@ -337,7 +338,7 @@ function projectedWorkflowNodeType(node: CanvasWorkflowNode): "codeCanvasNode" |
   return "videoSequenceEntryNode";
 }
 
-function projectedWorkflowNodeSize(type: ReturnType<typeof projectedWorkflowNodeType>): { width: number; height: number } {
+export function projectedWorkflowNodeSize(type: ReturnType<typeof projectedWorkflowNodeType>): { width: number; height: number } {
   if (type === "codeCanvasNode") return { width: 680, height: 500 };
   if (type === "linkNode") return { width: 360, height: 216 };
   if (type === "noteNode") return { width: 320, height: 220 };
@@ -467,7 +468,10 @@ function projectImageNode(options: ImageProjectionOptions): Node {
   return {
     id,
     type: "imageNode",
-    position,
+    position: options.initialLayout ? position : findVacantCanvasPosition(
+      { ...position, width, height: imageNodeHeight(image) * width / IMAGE_NODE_WIDTH },
+      options.placedNodes.map(node => ({ ...node.position, width: nodeRenderedWidth(node), height: nodeRenderedHeight(node) }))
+    ),
     width,
     height: imageNodeHeight(image) * width / IMAGE_NODE_WIDTH,
     data: options.data as unknown as Record<string, unknown>,

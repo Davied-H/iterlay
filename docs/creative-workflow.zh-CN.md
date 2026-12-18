@@ -10,13 +10,9 @@
 
 选中结果，描述想改变的背景、对象或风格，继续生成下一版。图片编辑助手会结合当前图片，帮助你明确修改目标与需要保留的内容。
 
-![当前图片编辑界面：FIELD 音箱预览、版本切换及底部编辑输入栏，修改结果会新增为可回滚的版本](../docs/assets/readme/field-edit.webp)
-
 ### 3. 比较版本，再决定方向
 
 同一张产品图从陶土橙改为鼠尾草绿，原图与修改版保留在同一节点中。拖动对比滑块检查变化，再决定采用哪一版。
-
-![FIELD 音箱真实编辑前后的滑块对比：左侧橙色原图，右侧绿色版本](../docs/assets/readme/field-versions.webp)
 
 ### 4. 让画面动起来
 
@@ -28,18 +24,7 @@
 
 ## 在这张画布上做出的作品
 
-<table>
-<tr>
-  <td width="50%"><img src="../docs/assets/readme/examples/field-studio.webp" alt="FIELD 产品主图" width="420" /><br /><sub>产品主图</sub></td>
-  <td width="50%"><img src="../docs/assets/readme/examples/field-sage.webp" alt="FIELD 配色修改" width="420" /><br /><sub>配色修改</sub></td>
-</tr>
-<tr>
-  <td width="50%"><img src="../docs/assets/readme/examples/field-outdoor.webp" alt="FIELD 户外场景" width="420" /><br /><sub>户外场景</sub></td>
-  <td width="50%"><img src="../docs/assets/readme/examples/field-poster.webp" alt="FIELD 品牌海报" width="420" /><br /><sub>品牌海报</sub></td>
-</tr>
-</table>
-
-同一件产品，四种视觉方向。以上均为这次案例通过 Iterlay 实际生成的素材，绿色版本由橙色原图编辑得到。[查看提示词与制作说明](../docs/readme-example.md)。
+同一件产品，四种视觉方向。案例包含通过 Iterlay 实际生成的四张素材，绿色版本由橙色原图编辑得到。[查看提示词与制作说明](../docs/readme-example.md)。
 
 ## 可以拿来做什么？
 

@@ -437,7 +437,33 @@ export function BoardLibrary({
           {normalizedQuery || filter !== "all" ? uiText("{{ui:0}} 个结果", [filteredBoards.length]) : uiText("{{ui:0}} 个画板", [boards.length])}
         </span>
 
-        <div data-tour="library-actions" className="ml-auto flex items-center gap-2 [-webkit-app-region:no-drag]">
+        <div data-tour="library-actions" className="ml-auto flex min-w-0 items-center gap-2 [-webkit-app-region:no-drag]">
+          <div className="board-library-search flex h-8 min-w-0 items-center gap-2 rounded-md border border-input px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+            <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <input
+              ref={searchInputRef}
+              value={query}
+              disabled={interactionLocked}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label={uiText("搜索画板")}
+              placeholder={uiText("搜索画板")}
+              className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            {query ? (
+              <button
+                type="button"
+                aria-label={uiText("清除搜索")}
+                title={uiText("清除搜索")}
+                disabled={interactionLocked}
+                onClick={() => setQuery("")}
+                className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : (
+              <kbd className="hidden rounded border border-border bg-background px-1 py-0.5 text-[10px] leading-none text-muted-foreground shadow-sm min-[900px]:inline">{SEARCH_SHORTCUT_LABEL}</kbd>
+            )}
+          </div>
           <Button
             variant="outline"
             size="sm"
@@ -462,7 +488,7 @@ export function BoardLibrary({
           <section className="flex min-w-0 flex-1 flex-col bg-muted/20" aria-labelledby="all-boards-heading">
             <h2 id="all-boards-heading" className="sr-only">{normalizedQuery ? uiText("搜索结果") : uiText("所有画板")}</h2>
               <div data-board-controls className="flex shrink-0 items-center justify-between gap-4">
-                <LibraryFilterTabs
+                {boardCounts.empty > 0 ? <LibraryFilterTabs
                   value={filter}
                   options={[
                     { value: "all", label: uiText("全部"), count: boardCounts.all },
@@ -473,34 +499,8 @@ export function BoardLibrary({
                   ariaLabel={uiText("画板筛选")}
                   disabled={interactionLocked}
                   onValueChange={setFilter}
-                />
-                <div className="board-library-tools flex items-center gap-3">
-                <div className="board-library-search flex h-8 min-w-0 items-center gap-2 rounded-md border border-input px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
-                  <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <input
-                    ref={searchInputRef}
-                    value={query}
-                    disabled={interactionLocked}
-                    onChange={(event) => setQuery(event.target.value)}
-                    aria-label={uiText("搜索画板")}
-                    placeholder={uiText("搜索画板")}
-                    className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
-                  />
-                  {query ? (
-                    <button
-                      type="button"
-                      aria-label={uiText("清除搜索")}
-                      title={uiText("清除搜索")}
-                      disabled={interactionLocked}
-                      onClick={() => setQuery("")}
-                      className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  ) : (
-                    <kbd className="hidden rounded border border-border bg-background px-1 py-0.5 text-[10px] leading-none text-muted-foreground shadow-sm min-[900px]:inline">{SEARCH_SHORTCUT_LABEL}</kbd>
-                  )}
-                </div>
+                /> : null}
+                <div className="board-library-tools ml-auto flex items-center gap-3">
                 {hasCustomizedView ? <Button
                   variant="ghost" size="icon" className="h-8 w-8 shrink-0"
                   aria-label={uiText("重置筛选与排序")} title={uiText("重置筛选与排序")} disabled={interactionLocked}

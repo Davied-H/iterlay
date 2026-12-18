@@ -1,3 +1,4 @@
+import { mergeAssistantToolCall } from "@shared/assistant-display";
 import type { BoardDetail } from "@shared/types";
 import type { CreationArtifact, CreationSession, CreationSessionMessage } from "@shared/creation-session";
 import type { AssistantToolCall } from "@shared/assistant-display";
@@ -34,11 +35,7 @@ export function creationTitle(messages: CreationSessionMessage[]): string {
 }
 
 export function mergeCreationTool(calls: AssistantToolCall[] = [], update: AssistantToolCall): AssistantToolCall[] {
-  const existing = calls.find((call) => call.id === update.id);
-  if (existing && existing.status !== "running" && update.status === "running") return calls;
-  return existing
-    ? calls.map((call) => call.id === update.id ? { ...call, ...update } : call)
-    : [...calls, update].slice(-100);
+  return mergeAssistantToolCall(calls, update);
 }
 
 export function artifactsFromBoard(

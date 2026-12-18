@@ -1,3 +1,4 @@
+import { CANVAS_CODE_LIMIT } from "../../shared/code-canvas.js";
 import { deliveryBoardVersions, deliveryNodeIndex, normalizeImageDelivery } from "../../shared/image-output-delivery.js";
 import { IMAGE_OUTPUT_FORMATS, imageOutputCapabilities, imageOutputCapabilityEvidence } from "../../shared/image-output.js";
 import { imageProviderCapabilities } from "../../shared/provider-capabilities.js";
@@ -35,9 +36,9 @@ interface CommandDependencies {
   flush: () => Promise<void>;
   taskDirectory?: string;
 }
-function string(value: unknown, fallback = ""): string {
+function string(value: unknown, fallback = "", limit = 100_000): string {
   if (value === undefined) return fallback;
-  if (typeof value !== "string" || value.length > 100_000) throw new Error("工具文本参数必须是字符串，且不能超过 100000 字符。");
+  if (typeof value !== "string" || value.length > limit) throw new Error(`工具文本参数必须是字符串，且不能超过 ${limit} 字符。`);
   return value;
 }
 function strings(value: unknown, max = 1000): string[] {
@@ -58,6 +59,7 @@ function choice<T extends string>(value: unknown, values: readonly T[], fallback
 
 /** Typed command dispatch; all mutations use the same service as UI IPC. */
 export class WorkspaceCommands {
+  private readonly referenceImports = new Map<string, Promise<unknown>>();
   private readonly videoStatuses = new Map<string, string>();
   private readonly tasks = new Map<string, GenerationRecord>();
   private readonly submissions = new Map<string, { hash: string; promise: Promise<GenerationRecord> }>();
@@ -179,8 +181,8 @@ export class WorkspaceCommands {
       case "create_canvas": case "update_canvas": {
         if (!boardId) throw new Error("请指定目标画板。");
         if (method === "update_canvas" && (!nodeId || typeof a.expectedCode !== "string")) throw new Error("修改 Canvas 前请读取当前代码。");
-        return mutate(() => api.writeCanvasNode({ boardId, ...(method === "update_canvas" ? { nodeId, expectedCode: string(a.expectedCode) } : {}),
-          framework: choice(a.framework, ["html", "react", "vue"] as const, "html"), code: string(a.code),
+        return mutate(() => api.writeCanvasNode({ boardId, ...(method === "update_canvas" ? { nodeId, expectedCode: string(a.expectedCode, "", CANVAS_CODE_LIMIT) } : {}),
+          framework: choice(a.framework, ["html", "react", "vue"] as const, "html"), code: string(a.code, "", CANVAS_CODE_LIMIT),
           ...(a.title === undefined ? {} : { title: string(a.title) }) }));
       }
       case "list_templates": return api.listTemplates();
@@ -280,13 +282,31 @@ export class WorkspaceCommands {
       });
       case "export_assets": return api.saveAssetsAsZip(strings(a.paths));
       case "open_iterlay": return true;
+      case "resolve_image_reference": {
+        const digest = string(a.sha256);
+        if (!boardId || !/^[a-f0-9]{64}$/u.test(digest)) throw new Error("请指定画板和有效的图片 SHA-256。");
+        await this.dependencies.flush();
+        return { path: await this.findBoardImageReference(boardId, digest) ?? null };
+      }
       case "import_image": {
-        const { dataUrl } = parseInlineMediaDataUrl(a.dataUrl, "image");
-        return mutate(async () => {
+        const { dataUrl, dataBase64 } = parseInlineMediaDataUrl(a.dataUrl, "image");
+        const reuse = a.reuseExisting === true && Boolean(boardId);
+        const digest = reuse ? createHash("sha256").update(Buffer.from(dataBase64, "base64")).digest("hex") : "";
+        const key = `${boardId}::${digest}`;
+        const pending = reuse ? this.referenceImports.get(key) : undefined;
+        if (pending) return pending;
+        const promise = mutate(async () => {
+          if (reuse) {
+            const existing = await this.findBoardImageReference(boardId, digest);
+            if (existing) return { path: existing };
+          }
           const image = await api.importUploadedImage(dataUrl);
           if (boardId) await api.appendBoardNodes(boardId, [{ id: crypto.randomUUID(), imagePath: image.path, jobId: "import-" + crypto.randomUUID(), source: "upload" }]);
           return image;
         });
+        if (reuse) this.referenceImports.set(key, promise);
+        try { return await promise; }
+        finally { if (reuse) this.referenceImports.delete(key); }
       }
       case "import_video": {
         const { mimeType, dataBase64 } = parseInlineMediaDataUrl(a.dataUrl, "video");
@@ -511,6 +531,26 @@ export class WorkspaceCommands {
     })();
     this.submissions.set(requestId, { hash, promise });
     try { return await promise; } finally { this.submissions.delete(requestId); }
+  }
+
+  /** 只读取目标画板的现有素材，不上传文件或创建节点。 */
+  private async findBoardImageReference(boardId: string, digest: string): Promise<string | undefined> {
+    const { api } = this.dependencies;
+    const board = await api.getBoard(boardId);
+    if (!board) throw new Error("画板不存在或已移入回收站。");
+    const paths = new Set(board.nodes.filter(isBoardImageNode).flatMap(node => [
+      node.imagePath, node.original?.imagePath,
+      ...(node.versions ?? []).flatMap(version => [version.imagePath, version.original?.imagePath])
+    ]).filter((value): value is string => Boolean(value)));
+    for (const candidate of paths) {
+      try {
+        const stored = await api.readAssetDataUrl(candidate);
+        if (!stored.startsWith("data:")) continue;
+        const bytes = Buffer.from(stored.slice(stored.indexOf(",") + 1), "base64");
+        if (createHash("sha256").update(bytes).digest("hex") === digest) return candidate;
+      } catch { /* 跳过已失效的历史素材。 */ }
+    }
+    return undefined;
   }
 
   private async performGeneration(a: Record<string, unknown>, edit: boolean, requestId: string, requestHash: string): Promise<GenerationRecord> {

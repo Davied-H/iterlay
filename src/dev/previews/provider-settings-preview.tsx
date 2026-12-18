@@ -147,8 +147,8 @@ const previewCodingStatus: CodingAgentIntegrationStatus = {
   development: true,
   cli: { installed: true, pathConfigured: true, path: "/Users/preview/.local/bin/iterlay" },
   clients: [
-    { id: "codex", detected: true, detection: "installed", skillInstalled: false, skillManaged: false, skillPath: "/Users/preview/.codex/skills/using-iterlay", legacyConfigured: false },
-    { id: "claude-code", detected: true, detection: "installed", skillInstalled: true, skillManaged: true, skillPath: "/Users/preview/.claude/skills/using-iterlay", legacyConfigured: false }
+    { id: "codex", detected: true, detection: "installed", skillInstalled: false, skillManaged: false, skillPath: "/Users/preview/.codex/skills/iterlay-cli", legacyConfigured: false },
+    { id: "claude-code", detected: true, detection: "installed", skillInstalled: true, skillManaged: true, skillPath: "/Users/preview/.claude/skills/iterlay-cli", legacyConfigured: false }
   ]
 };
 
@@ -334,7 +334,6 @@ type PreviewPreferences = Pick<ProviderSettingsDialogProps,
   "piAgentExtensionPaths" |
   "piAgentCustomSkillPaths" |
   "piAgentCustomExtensionPaths" |
-  "piAgentMaxTurns" |
   "piAgentWebSearchMaxResults" |
   "boardAssistantAwarenessEnabled" |
   "boardAssistantIntentSuggestionsEnabled" |
@@ -359,7 +358,7 @@ function Preview(): React.ReactElement {
     promptDockAutoCollapse: true,
     advancedVideoModesEnabled: false,
     canvasThumbnailPreview: false,
-    canvasMinimapVisible: true,
+    canvasMinimapVisible: false,
     boardCommentsEnabled: false,
     boardGalleryEnabled: false,
     canvasImageToolbarOnHover: false,
@@ -376,7 +375,6 @@ function Preview(): React.ReactElement {
     piAgentExtensionPaths: [],
     piAgentCustomSkillPaths: [],
     piAgentCustomExtensionPaths: [],
-    piAgentMaxTurns: 12,
     piAgentWebSearchMaxResults: 5,
     boardAssistantAwarenessEnabled: false,
     boardAssistantIntentSuggestionsEnabled: true,
@@ -485,8 +483,6 @@ function Preview(): React.ReactElement {
           onPiAgentCustomSkillPathsChange={(value) => setPreference("piAgentCustomSkillPaths", value)}
           piAgentCustomExtensionPaths={preferences.piAgentCustomExtensionPaths}
           onPiAgentCustomExtensionPathsChange={(value) => setPreference("piAgentCustomExtensionPaths", value)}
-          piAgentMaxTurns={preferences.piAgentMaxTurns}
-          onPiAgentMaxTurnsChange={(value) => setPreference("piAgentMaxTurns", value)}
           piAgentWebSearchMaxResults={preferences.piAgentWebSearchMaxResults}
           onPiAgentWebSearchMaxResultsChange={(value) => setPreference("piAgentWebSearchMaxResults", value)}
           boardAssistantAwarenessEnabled={preferences.boardAssistantAwarenessEnabled}

@@ -10,6 +10,8 @@ import {
 } from "./canvas-clipboard";
 import type { CanvasDropPoint } from "./canvas-drop";
 import type { GeneratedImage } from "./image-node-model";
+import { isCanvasCodeFile } from "../code-canvas/import-file";
+import { normalizeCanvasLinkUrl } from "@shared/canvas-link";
 import { nodeRenderedWidth } from "./canvas-node-layout";
 
 export interface CanvasClipboardDropPayload {
@@ -27,6 +29,8 @@ interface CanvasClipboardControllerOptions {
   onPasteImages: (items: CanvasClipboardItem[]) => void;
   onDropImages: (payload: CanvasClipboardDropPayload) => void;
   createText?: (position: CanvasDropPoint, text: string) => void;
+  createLink?: (position: CanvasDropPoint, url: string) => void;
+  onPasteCodeFiles?: (files: File[], position: CanvasDropPoint) => void;
   notifyCopied: (count: number, shortcut: string) => void;
   notify: (message: string) => void;
 }
@@ -122,6 +126,25 @@ export function useCanvasClipboardController(
         return;
       }
 
+      const clipboardFiles = Array.from(event.clipboardData.items ?? []).flatMap((item) => {
+        const file = item.kind === "file" ? item.getAsFile() : null;
+        return file ? [file] : [];
+      });
+      const allFiles = clipboardFiles.length ? clipboardFiles : Array.from(event.clipboardData.files ?? []);
+      const codeFiles = current.onPasteCodeFiles ? allFiles.filter(isCanvasCodeFile) : [];
+      if (codeFiles.length) {
+        const point = resolveClientPoint();
+        if (!point) return;
+        event.preventDefault();
+        current.onPasteCodeFiles?.(codeFiles, current.screenToFlowPosition(point));
+        const images = extractClipboardImageFiles(event.clipboardData);
+        if (images.length) {
+          current.recordCanvasChange();
+          current.onDropImages({ files: images, imageUrls: [], position: current.screenToFlowPosition(point) });
+        }
+        return;
+      }
+
       const files = extractClipboardImageFiles(event.clipboardData);
       if (files.length > 0) {
         event.preventDefault();
@@ -137,12 +160,14 @@ export function useCanvasClipboardController(
       }
 
       const text = event.clipboardData.getData("text/plain").trim();
-      if (!text || !current.createText) return;
+      const url = /\s/u.test(text) ? undefined : normalizeCanvasLinkUrl(text);
+      const create = url && current.createLink ? current.createLink : current.createText;
+      if (!text || !create) return;
       const clientPoint = resolveClientPoint();
       if (!clientPoint) return;
       event.preventDefault();
       current.recordCanvasChange();
-      current.createText(current.screenToFlowPosition(clientPoint), text);
+      create(current.screenToFlowPosition(clientPoint), url ?? text);
     }
 
     document.addEventListener("copy", handleCopyEvent);

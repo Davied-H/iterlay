@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AssistantConversationStore } from "../electron/storage/assistant-conversation-store.js";
+import { makeCreationSession } from "../src/lib/creation-workspace.js";
 
 const directories: string[] = [];
 
@@ -11,6 +12,14 @@ afterEach(async () => {
 });
 
 describe("AssistantConversationStore", () => {
+  it("恢复聊天的 Agent 绑定，旧会话默认仍使用 Pi", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "iterlay-creation-agent-")); directories.push(directory);
+    const store = new AssistantConversationStore(directory);
+    await store.saveCreationSession({ ...makeCreationSession(), agentRuntime: "codex" });
+    await store.saveCreationSession(makeCreationSession());
+    const sessions = await new AssistantConversationStore(directory).listCreationSessions();
+    expect(sessions.map(session => session.agentRuntime).sort()).toEqual(["codex", "pi"]);
+  });
   it("persists assistant exchanges as rebuildable memory sources", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "iterlay-assistant-conversation-"));
     directories.push(directory);

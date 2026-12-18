@@ -32,6 +32,15 @@ async function fixture(memoryEnabled = true) {
 }
 
 describe("assistant session application service", () => {
+  it("普通模式不检索、注入或记录应用记忆", async () => {
+    const { service, memories, conversations } = await fixture();
+    const prepared = await service.prepareSceneCollaborationRequest({ ...request, creationWorkflow: true, assistantMode: "normal" });
+    expect(prepared).not.toHaveProperty("memoryQuery"); expect(prepared).not.toHaveProperty("memoryContext");
+    expect(prepared).not.toHaveProperty("screenCaptureAvailable");
+    expect(memories.retrieve).not.toHaveBeenCalled();
+    await service.recordAssistantResult(prepared, { message: "hello", fields: [], intent: "chat" });
+    expect(memories.record).not.toHaveBeenCalled(); expect(await conversations.list()).toEqual([]);
+  });
   it("validates before image work, preserves scope and retrieves memory", async () => {
     const { service, normalizeReference, memories } = await fixture();
     await expect(service.prepareSceneCollaborationRequest({ ...request, locale: "invalid" })).rejects.toThrow("界面语言");

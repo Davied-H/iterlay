@@ -127,8 +127,6 @@ export interface ProviderSettingsDialogProps {
   onPiAgentCustomSkillPathsChange: (value: string[]) => void;
   piAgentCustomExtensionPaths: string[];
   onPiAgentCustomExtensionPathsChange: (value: string[]) => void;
-  piAgentMaxTurns: number;
-  onPiAgentMaxTurnsChange: (value: number) => void;
   piAgentWebSearchMaxResults: number;
   onPiAgentWebSearchMaxResultsChange: (value: number) => void;
   boardAssistantAwarenessEnabled: boolean;

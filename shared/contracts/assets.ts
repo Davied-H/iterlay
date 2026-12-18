@@ -46,6 +46,8 @@ export interface AssetLibraryPage {
 /** 素材/图片评论：按图片文件 imagePath 归属，持久化，画布评论栏与素材详情共用。 */
 export interface AssetComment {
   id: string;
+  /** 跨画板包和独立评论文件保留的来源标识，用于往返导入去重。 */
+  transferId?: string;
   imagePath: string;
   text: string;
   createdAt: string;

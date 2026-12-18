@@ -1,0 +1,23 @@
+.canvas-toolbar-liquid { position: relative; display: inline-flex; vertical-align: top; isolation: isolate; }
+.canvas-toolbar-liquid-content { position: relative; display: inline-flex; }
+.canvas-toolbar-liquid::before { content: none; }
+.canvas-toolbar-liquid[data-morphing] { filter: drop-shadow(0 5px 8px rgb(0 0 0 / .12)); }
+.canvas-toolbar-liquid[data-morphing]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: hsl(var(--popover));
+  pointer-events: none;
+  will-change: clip-path;
+}
+.canvas-toolbar-liquid[data-morphing] > .canvas-toolbar-liquid-content { will-change: clip-path, opacity; }
+.canvas-toolbar-liquid[data-morphing] > .canvas-toolbar-liquid-content > [role="toolbar"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.canvas-toolbar-liquid[aria-hidden="true"] { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .canvas-toolbar-liquid[data-morphing] { filter: none; }
+}

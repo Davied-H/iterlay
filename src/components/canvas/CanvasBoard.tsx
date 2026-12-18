@@ -1,3 +1,4 @@
+import { readCanvasCodeFile } from "../code-canvas/import-file";
 import { Code2, StickyNote, Link2 } from "lucide-react";
 import { CanvasToolHint, CanvasToolHintProvider, CANVAS_TOOL_HINTS } from "./CanvasToolHint";
 import { translateSourceText } from "@/i18n/ui-text";
@@ -492,7 +493,7 @@ export function CanvasBoard({
   canEditImages,
   showCanvasTools = true,
   useThumbnailPreview = false,
-  showMinimap = true,
+  showMinimap = false,
   onShowMinimapChange,
   imageToolbarOnHover = false,
   relationshipHoverHighlight = false,
@@ -591,6 +592,27 @@ export function CanvasBoard({
     (): DOMRect | null => canvasContainerRef.current?.getBoundingClientRect() ?? null,
     []
   );
+  const codeFileImportActive = useRef(true);
+  useEffect(() => {
+    codeFileImportActive.current = true;
+    return () => { codeFileImportActive.current = false; };
+  }, []);
+  const handlePasteCodeFiles = useCallback((files: File[], position: CanvasDropPoint): void => {
+    if (!onCreateWorkflowNode) return;
+    void (async () => {
+      const results = await Promise.allSettled(files.map(readCanvasCodeFile));
+      if (!codeFileImportActive.current) return;
+      let recorded = false;
+      results.forEach((result, index) => {
+        if (result.status === "rejected") {
+          toast.error(result.reason instanceof Error ? result.reason.message : "读取前端文件失败");
+          return;
+        }
+        if (!recorded) { recordCanvasChange(); recorded = true; }
+        onCreateWorkflowNode("canvas", { x: position.x + index * 48, y: position.y + index * 48 }, result.value);
+      });
+    })();
+  }, [onCreateWorkflowNode, recordCanvasChange]);
   const initialPositionsRef = useRef(initialPositions);
   const initialConnectionsRef = useRef<BoardConnection[] | null>(null);
   const initialConnectionsRevisionRef = useRef<number | undefined>(undefined);
@@ -601,7 +623,8 @@ export function CanvasBoard({
     getViewport,
     screenToFlowPosition,
     recordCanvasChange,
-    onDropImages: handleDropImages
+    onDropImages: handleDropImages,
+    onDropCodeFiles: onCreateWorkflowNode ? handlePasteCodeFiles : undefined
   });
   const referencedNodeIdSet = useMemo(() => new Set(referenceNodeIds), [referenceNodeIds]);
   const sourceTemplateImageIdSet = useMemo(() => new Set(sourceTemplateImageIds), [sourceTemplateImageIds]);
@@ -1032,7 +1055,7 @@ export function CanvasBoard({
       ...nodeBindingHandlers.connection
     }),
     linkData: (node) => ({ ...node, onBeforeChange: recordCanvasChange, onChange: (id: string, patch: Partial<CanvasWorkflowNode>) => { onUpdateWorkflowNode?.(id, patch); scheduleCanvasReport(); } }),
-    canvasData: (node) => ({ ...node, onChange: (id: string, patch: Partial<CanvasWorkflowNode>) => { recordCanvasChange(); onUpdateWorkflowNode?.(id, patch); } }),
+    canvasData: (node) => ({ ...node, onBeforeChange: recordCanvasChange, onChange: (id: string, patch: Partial<CanvasWorkflowNode>, recordHistory = true) => { if (recordHistory) recordCanvasChange(); onUpdateWorkflowNode?.(id, patch); scheduleCanvasReport(); } }),
     textData: (workflowNode, context) => ({
       text: workflowNode.text,
       presentation: workflowNode.presentation,
@@ -1482,6 +1505,9 @@ export function CanvasBoard({
   const handleClipboardText = useCallback((position: CanvasDropPoint, text: string): void => {
     onCreateWorkflowNode?.("text", position, { text });
   }, [onCreateWorkflowNode]);
+  const handleClipboardLink = useCallback((position: CanvasDropPoint, url: string): void => {
+    onCreateWorkflowNode?.("link", position, { url, viewMode: "preview" });
+  }, [onCreateWorkflowNode]);
   const handleClipboardCopied = useCallback((count: number, shortcut: string): void => {
     iterlayToast.copied({ count, shortcut });
   }, []);
@@ -1497,6 +1523,8 @@ export function CanvasBoard({
     onPasteImages: handleClipboardPasteImages,
     onDropImages: handleClipboardDropImages,
     createText: onCreateWorkflowNode ? handleClipboardText : undefined,
+    createLink: onCreateWorkflowNode ? handleClipboardLink : undefined,
+    onPasteCodeFiles: onCreateWorkflowNode ? handlePasteCodeFiles : undefined,
     notifyCopied: handleClipboardCopied,
     notify: handleClipboardNotice
   });
@@ -1561,7 +1589,7 @@ export function CanvasBoard({
     gestureActive: hasActiveConnectionTransaction(),
     canAddReferences,
     availableAssetActions: availableShortcutAssetActions,
-    availableCreateTypes: onCreateWorkflowNode ? (comicDramaBoard ? ["video-generation"] : ["generation", "video-generation", "text"]) : [],
+    availableCreateTypes: onCreateWorkflowNode ? (comicDramaBoard ? ["video-generation"] : ["generation", "video-generation", "text", "note", "link", "canvas"]) : [],
     nodes: nodesRef.current,
     edges: edgesRef.current
   }), [
@@ -1736,7 +1764,7 @@ export function CanvasBoard({
         {onCreateWorkflowNode && !comicDramaBoard ?
           <CanvasToolHint kind="text"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.text.aria} aria-label={uiText("添加文本")} onClick={() => createWorkflowNode("text")}><Type /></button></CanvasToolHint>
         : null}
-        {onCreateWorkflowNode && !comicDramaBoard ? <><button type="button" aria-label={uiText("添加便签")} title={uiText("添加便签")} onClick={() => createWorkflowNode("note")}><StickyNote /></button><button type="button" aria-label={uiText("添加链接卡片")} title={uiText("添加链接卡片")} onClick={() => createWorkflowNode("link")}><Link2 /></button></> : null}
+        {onCreateWorkflowNode && !comicDramaBoard ? <><CanvasToolHint kind="note"><button type="button" aria-label={uiText("添加便签")} onClick={() => createWorkflowNode("note")}><StickyNote /></button></CanvasToolHint><CanvasToolHint kind="link"><button type="button" aria-label={uiText("添加链接卡片")} onClick={() => createWorkflowNode("link")}><Link2 /></button></CanvasToolHint></> : null}
         {onCreateWorkflowNode && !comicDramaBoard ? <CanvasToolHint kind="canvas"><button type="button" aria-label={uiText("添加 Canvas")} onClick={() => createWorkflowNode("canvas")}><Code2 /></button></CanvasToolHint> : null}
         <CanvasToolHint kind="fit"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.fit.aria} aria-label={uiText("适应画布")} onClick={viewportController.fitAll}><Maximize /></button></CanvasToolHint>
         {onCreateWorkflowNode && onStartComicDrama ? <details><CanvasToolHint kind="more"><summary aria-label={uiText("更多画布工具")}><MoreHorizontal /></summary></CanvasToolHint><div>

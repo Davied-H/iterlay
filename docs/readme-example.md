@@ -17,21 +17,13 @@
 
 ## 示例素材
 
-- [橙色产品主图](assets/readme/examples/field-studio.webp)
-- [绿色编辑版本](assets/readme/examples/field-sage.webp)
-- [户外场景](assets/readme/examples/field-outdoor.webp)
-- [品牌海报](assets/readme/examples/field-poster.webp)
 - [完整提示词与任务记录](assets/readme/examples/prompts.json)
 
-四张图片的实际尺寸均为 **1254 × 1254**。模型服务未按请求的 1024 × 1024 返回，因此示例保留真实尺寸，并核对了画板元数据与文件尺寸。仓库中保存的是生成 PNG 的 WebP 副本，像素尺寸保持不变。
+四张图片的实际尺寸均为 **1254 × 1254**。模型服务未按请求的 1024 × 1024 返回，因此示例保留真实尺寸，并核对了画板元数据与文件尺寸。官网案例目录保留生成 PNG 的 WebP 副本，像素尺寸保持不变。
 
 ## README 截图
 
-- [画布总览](assets/readme/field-canvas.webp)：1600 × 1000，完整网页视口。
-- [图片编辑界面](assets/readme/field-edit.webp)：720 × 936，当前网页局部截图（2026-10-19 更新）。
-- [版本滑块对比](assets/readme/field-versions.webp)：730 × 682，网页局部截图。
-
-截图使用 WebP 压缩，共约 317 KiB。只做截图取景与格式压缩，没有重绘界面。旧官网图片仍保留，README 改用此次新增的独立素材。
+上述截图与文档专用图片副本已于 2026-12-08 清理，不再随 README 展示；官网正在使用的案例素材保留。以下仅记录当时的制作过程。
 
 ## 后续更新
 
@@ -39,11 +31,7 @@
 
 英文 README 不再复用中文界面截图。使用 `pnpm dev` 网页模式，在独立的 `tmp/readme-en/user-data/` 开发工作区复用 FIELD 原有生成素材与版本链，将界面切换为英文，并翻译画板名称、两个说明节点与连线标签后重新拍摄。未重新调用图片模型，也未重绘界面或伪造助手回复。
 
-- [英文画布总览](assets/readme/field-canvas.en.webp)：1600 × 1000。
-- [英文图片编辑工作区](assets/readme/field-edit.en.webp)：720 × 936，展示实际编辑预览、版本入口及输入栏。
-- [英文版本对比](assets/readme/field-versions.en.webp)：688 × 710，使用已有橙色原图与绿色编辑版本。
-
-三张图仅取景、裁剪和 WebP 压缩。中文 README 继续使用原有中文截图。英文拍摄时发现版本对比的“原图”标签未走翻译，已补用现有翻译函数。
+当时三张图仅取景、裁剪和 WebP 压缩；这些中英文截图现已清理。英文拍摄时发现版本对比的“原图”标签未走翻译，已补用现有翻译函数。
 
 ### 2026-10-19：同步当前图片编辑界面
 

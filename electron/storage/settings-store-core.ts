@@ -75,7 +75,6 @@ interface SettingsSchema {
   piAgentExtensionPaths?: string[];
   piAgentCustomSkillPaths?: string[];
   piAgentCustomExtensionPaths?: string[];
-  piAgentMaxTurns?: number;
   piAgentWebSearchMaxResults?: number;
   assistantScreenAccess?: import("../../shared/screen-access.js").ScreenAccessPolicy;
   boardAssistantAwarenessEnabled?: boolean;
@@ -226,7 +225,7 @@ export class SettingsStore {
       promptDockAutoCollapse: current.promptDockAutoCollapse ?? false,
       advancedVideoModesEnabled: current.advancedVideoModesEnabled ?? false,
       canvasThumbnailPreview: current.canvasThumbnailPreview ?? true,
-      canvasMinimapVisible: current.canvasMinimapVisible ?? true,
+      canvasMinimapVisible: current.canvasMinimapVisible ?? false,
       boardCommentsEnabled: current.boardCommentsEnabled ?? false,
       boardGalleryEnabled: current.boardGalleryEnabled ?? false,
       canvasImageToolbarOnHover: current.canvasImageToolbarOnHover ?? false,
@@ -248,7 +247,6 @@ export class SettingsStore {
       piAgentExtensionPaths: normalizeStringList(current.piAgentExtensionPaths),
       piAgentCustomSkillPaths: normalizeStringList(current.piAgentCustomSkillPaths),
       piAgentCustomExtensionPaths: normalizeStringList(current.piAgentCustomExtensionPaths),
-      piAgentMaxTurns: normalizeInteger(current.piAgentMaxTurns, 4, 24, 12),
       piAgentWebSearchMaxResults: normalizeInteger(current.piAgentWebSearchMaxResults, 3, 10, 5),
       assistantScreenAccess: normalizeScreenAccessPolicy(current.assistantScreenAccess),
       boardAssistantAwarenessEnabled: current.boardAssistantAwarenessEnabled ?? true,
@@ -381,7 +379,7 @@ export class SettingsStore {
       advancedVideoModesEnabled:
         settings.advancedVideoModesEnabled ?? current.advancedVideoModesEnabled ?? false,
       canvasThumbnailPreview: settings.canvasThumbnailPreview,
-      canvasMinimapVisible: settings.canvasMinimapVisible ?? current.canvasMinimapVisible ?? true,
+      canvasMinimapVisible: settings.canvasMinimapVisible ?? current.canvasMinimapVisible ?? false,
       boardCommentsEnabled: settings.boardCommentsEnabled ?? current.boardCommentsEnabled ?? false,
       boardGalleryEnabled: settings.boardGalleryEnabled ?? current.boardGalleryEnabled ?? false,
       canvasImageToolbarOnHover:
@@ -412,7 +410,6 @@ export class SettingsStore {
       piAgentExtensionPaths: normalizeStringList(settings.piAgentExtensionPaths),
       piAgentCustomSkillPaths: normalizeStringList(settings.piAgentCustomSkillPaths),
       piAgentCustomExtensionPaths: normalizeStringList(settings.piAgentCustomExtensionPaths),
-      piAgentMaxTurns: normalizeInteger(settings.piAgentMaxTurns, 4, 24, 12),
       piAgentWebSearchMaxResults: normalizeInteger(settings.piAgentWebSearchMaxResults, 3, 10, 5),
       assistantScreenAccess: normalizeScreenAccessPolicy(settings.assistantScreenAccess ?? current.assistantScreenAccess),
       boardAssistantAwarenessEnabled:
@@ -742,7 +739,6 @@ function migrate(parsed: Partial<SettingsSchema> & LegacySettingsSchema): Settin
     piAgentExtensionPaths: normalizeStringList(parsed.piAgentExtensionPaths),
     piAgentCustomSkillPaths: normalizeStringList(parsed.piAgentCustomSkillPaths),
     piAgentCustomExtensionPaths: normalizeStringList(parsed.piAgentCustomExtensionPaths),
-    piAgentMaxTurns: normalizeInteger(parsed.piAgentMaxTurns, 4, 24, 12),
     piAgentWebSearchMaxResults: normalizeInteger(parsed.piAgentWebSearchMaxResults, 3, 10, 5),
     assistantScreenAccess: normalizeScreenAccessPolicy(parsed.assistantScreenAccess),
     boardAssistantAwarenessEnabled: parsed.boardAssistantAwarenessEnabled ?? true,

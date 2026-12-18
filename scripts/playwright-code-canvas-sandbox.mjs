@@ -49,11 +49,11 @@ try {
         await frame.getByRole("button", { name: "clicked", exact: true }).waitFor();
         assert.deepEqual(await page.evaluate(() => window.sandboxEvents.filter(event => event.type === "error")), []);
         assert.equal(await page.evaluate(() => window.sandboxEvents.find(event => event.type === "ready").origin), "null", "Sandbox must retain its opaque origin");
-        const expression = `(() => { let isolated = false; try { parent.document.body; } catch { isolated = true; } return JSON.stringify({ isolated, node: typeof window.require, api: typeof window.imageWorkbench }); })()`;
+        const expression = `(() => { let isolated = false; try { parent.document.body; } catch { isolated = true; } localStorage.setItem('canvas-storage-test', 'local'); sessionStorage.setItem('canvas-storage-test', 'session'); return JSON.stringify({ isolated, node: typeof window.require, api: typeof window.imageWorkbench, local: localStorage.getItem('canvas-storage-test'), session: sessionStorage.getItem('canvas-storage-test') }); })()`;
         await page.evaluate(expression => document.querySelector("iframe").contentWindow.postMessage({ source: "iterlay-code-host", type: "evaluate", expression }, "*"), expression);
         await page.waitForFunction(() => window.sandboxEvents.some(event => event.type === "console" && event.level === "result"));
         const result = await page.evaluate(() => window.sandboxEvents.find(event => event.type === "console" && event.level === "result").message);
-        assert.deepEqual(JSON.parse(result), { isolated: true, node: "undefined", api: "undefined" });
+        assert.deepEqual(JSON.parse(result), { isolated: true, node: "undefined", api: "undefined", local: "local", session: "session" });
         if (scenario.framework === "html") {
           assert.equal(await frame.getByRole("heading").evaluate(element => getComputedStyle(element).color), "rgb(20, 40, 60)");
           assert(await page.evaluate(() => window.sandboxEvents.some(event => event.type === "console" && event.message.includes("HTML console ready"))));

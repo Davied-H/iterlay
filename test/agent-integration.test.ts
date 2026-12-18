@@ -7,7 +7,7 @@ const homes: string[] = [];
 afterEach(async () => { vi.unstubAllEnvs(); await Promise.all(homes.splice(0).map((p) => rm(p, { recursive: true, force: true }))); });
 async function fixture() {
   const home = await mkdtemp(path.join(os.tmpdir(), "iterlay-agent-")); homes.push(home);
-  const bundle = path.join(home, "bundle"); await mkdir(bundle); await writeFile(path.join(bundle, "SKILL.md"), "---\nname: using-iterlay\ndescription: CLI workflow\n---\nCLI v1");
+  const bundle = path.join(home, "bundle"); await mkdir(bundle); await writeFile(path.join(bundle, "SKILL.md"), "---\nname: iterlay-cli\ndescription: CLI workflow\n---\nCLI v1");
   vi.stubEnv("PATH", path.join(home, "empty-bin"));
   return { home, bundle, data: path.join(home, "data") };
 }
@@ -16,7 +16,7 @@ describe("managed CLI Skills", () => {
   it("installs WorkBuddy Skill 到其全局 skills 目录", async () => {
     const f = await fixture();
     await installAgentSkill("workbuddy", f.home, f.bundle);
-    const entry = path.join(f.home, ".workbuddy/skills/using-iterlay/SKILL.md");
+    const entry = path.join(f.home, ".workbuddy/skills/iterlay-cli/SKILL.md");
     expect(await readFile(entry, "utf8")).toContain("CLI v1");
     expect((await getAgentIntegrationStatus(f.home)).clients.find((c) => c.id === "workbuddy"))
       .toMatchObject({ skillInstalled: true, skillManaged: true, skillPath: path.dirname(entry) });
@@ -24,17 +24,17 @@ describe("managed CLI Skills", () => {
     await expect(readFile(entry)).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it.each(["codex", "claude-code"] as const)("installs and removes the unified Skill for %s with explicit invocation policies intact", async (client) => {
+  it.each(["codex", "claude-code"] as const)("installs and removes the unified Skill for %s with automatic invocation enabled", async (client) => {
     const f = await fixture();
-    const bundle = path.resolve("resources/skills/using-iterlay");
+    const bundle = path.resolve("resources/skills/iterlay-cli");
     await installAgentSkill(client, f.home, bundle);
     const root = path.join(f.home, client === "codex" ? ".codex" : ".claude", "skills");
-    expect(await readFile(path.join(root, "using-iterlay/SKILL.md"), "utf8")).toContain("disable-model-invocation: true");
-    expect(await readFile(path.join(root, "using-iterlay/agents/openai.yaml"), "utf8")).toContain("allow_implicit_invocation: false");
-    expect(await readFile(path.join(root, "using-iterlay/references/cli.md"), "utf8")).toBe(await readFile(path.join(bundle, "references/cli.md"), "utf8"));
+    expect(await readFile(path.join(root, "iterlay-cli/SKILL.md"), "utf8")).not.toContain("disable-model-invocation:");
+    expect(await readFile(path.join(root, "iterlay-cli/agents/openai.yaml"), "utf8")).not.toContain("allow_implicit_invocation: false");
+    expect(await readFile(path.join(root, "iterlay-cli/references/cli.md"), "utf8")).toBe(await readFile(path.join(bundle, "references/cli.md"), "utf8"));
     expect((await getAgentIntegrationStatus(f.home)).clients.find((c) => c.id === client)?.skillInstalled).toBe(true);
     await uninstallAgentSkill(client, f.home);
-    for (const name of ["using-iterlay"]) {
+    for (const name of ["iterlay-cli"]) {
       await expect(readFile(path.join(root, name, "SKILL.md"))).rejects.toMatchObject({ code: "ENOENT" });
     }
   });
@@ -43,7 +43,7 @@ describe("managed CLI Skills", () => {
     const bin = path.join(f.home, ".local/bin"); await mkdir(bin, { recursive: true });
     await writeFile(path.join(bin, "claude"), "#!/bin/sh\nexit 0\n"); await chmod(path.join(bin, "claude"), 0o755);
     await installAgentSkill("claude-code", f.home, f.bundle);
-    const entry = path.join(f.home, ".claude/skills/using-iterlay");
+    const entry = path.join(f.home, ".claude/skills/iterlay-cli");
     await rm(entry, { recursive: true });
     expect((await getAgentIntegrationStatus(f.home)).clients.find((c) => c.id === "claude-code")?.skillInstalled).toBe(false);
     await setSkillAutoInstallDeclined(f.data, "claude-code", true);
@@ -51,8 +51,8 @@ describe("managed CLI Skills", () => {
     await expect(readFile(path.join(entry, "SKILL.md"))).rejects.toMatchObject({ code: "ENOENT" });
     await setSkillAutoInstallDeclined(f.data, "claude-code", false);
     await syncAgentSkills(f.home, f.bundle, { userDataPath: f.data });
-    expect(await readFile(path.join(entry, "SKILL.md"), "utf8")).toContain("name: using-iterlay");
-    await writeFile(path.join(f.bundle, "SKILL.md"), "---\nname: using-iterlay\n---\nUpdated entrypoint");
+    expect(await readFile(path.join(entry, "SKILL.md"), "utf8")).toContain("name: iterlay-cli");
+    await writeFile(path.join(f.bundle, "SKILL.md"), "---\nname: iterlay-cli\n---\nUpdated entrypoint");
     const result = await syncAgentSkills(f.home, f.bundle, { userDataPath: f.data });
     expect(result.skillUpgrades).toContainEqual(expect.objectContaining({ skillPath: entry, files: expect.objectContaining({ updated: ["SKILL.md"] }) }));
     expect(await readFile(path.join(entry, "SKILL.md"), "utf8")).toContain("Updated entrypoint");
@@ -60,7 +60,7 @@ describe("managed CLI Skills", () => {
   it("protects a user-maintained entrypoint during installation and removal", async () => {
     const f = await fixture();
     const root = path.join(f.home, ".claude/skills");
-    const entry = path.join(root, "using-iterlay"); await mkdir(entry, { recursive: true });
+    const entry = path.join(root, "iterlay-cli"); await mkdir(entry, { recursive: true });
     await writeFile(path.join(entry, "SKILL.md"), "custom entrypoint");
     await expect(installAgentSkill("claude-code", f.home, f.bundle)).rejects.toThrow("自行维护");
     await expect(uninstallAgentSkill("claude-code", f.home)).rejects.toThrow("未由 Iterlay 管理");
@@ -73,7 +73,7 @@ describe("managed CLI Skills", () => {
     await writeFile(path.join(legacy, "SKILL.md"), "custom or old workspace");
     if (managed) await writeFile(path.join(legacy, ".iterlay-managed.json"), JSON.stringify({ schemaVersion: 1, bundleDigest: "old" }));
     await installAgentSkill("claude-code", f.home, f.bundle);
-    expect(await readFile(path.join(f.home, ".claude/skills/using-iterlay/SKILL.md"), "utf8")).toContain("CLI v1");
+    expect(await readFile(path.join(f.home, ".claude/skills/iterlay-cli/SKILL.md"), "utf8")).toContain("CLI v1");
     if (managed) await expect(readFile(path.join(legacy, "SKILL.md"))).rejects.toMatchObject({ code: "ENOENT" });
     else expect(await readFile(path.join(legacy, "SKILL.md"), "utf8")).toBe("custom or old workspace");
   });
@@ -86,12 +86,12 @@ describe("managed CLI Skills", () => {
     const f = await fixture(); const bin = path.join(f.home, ".local/bin"); await mkdir(bin, { recursive: true });
     await writeFile(path.join(bin, "claude"), "#!/bin/sh\nexit 0\n"); await chmod(path.join(bin, "claude"), 0o755);
     await syncAgentSkills(f.home, f.bundle, { userDataPath: f.data });
-    await writeFile(path.join(f.bundle, "SKILL.md"), "---\nname: using-iterlay\ndescription: CLI workflow\n---\nCLI v2");
+    await writeFile(path.join(f.bundle, "SKILL.md"), "---\nname: iterlay-cli\ndescription: CLI workflow\n---\nCLI v2");
     const upgraded = await syncAgentSkills(f.home, f.bundle, { userDataPath: f.data });
     expect(upgraded.skillUpgrades?.[0].files.updated).toContain("SKILL.md");
     await setSkillAutoInstallDeclined(f.data, "claude-code", true);
     await writeFile(path.join(f.bundle, "SKILL.md"), "CLI v3");
     await syncAgentSkills(f.home, f.bundle, { userDataPath: f.data });
-    expect(await readFile(path.join(f.home, ".claude/skills/using-iterlay/SKILL.md"), "utf8")).toContain("CLI v2");
+    expect(await readFile(path.join(f.home, ".claude/skills/iterlay-cli/SKILL.md"), "utf8")).toContain("CLI v2");
   });
 });
