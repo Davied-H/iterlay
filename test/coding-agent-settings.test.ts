@@ -220,12 +220,20 @@ describe("Coding Agent settings", () => {
 
   it("keeps removal in maintenance and requires confirmation for managed skills", async () => {
     const f = await render({ state: configured() });
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false); mock.removeAgentSkill.mockResolvedValue(state);
+    mock.removeAgentSkill.mockResolvedValue(state);
     try {
       const details = await f.open("高级维护");
       expect(f.button("移除配置").closest("details")).toBe(details);
       await f.click("移除配置"); expect(mock.removeAgentSkill).not.toHaveBeenCalled();
-      confirm.mockReturnValue(true); await f.click("移除配置"); expect(mock.removeAgentSkill).toHaveBeenCalledWith("codex");
+      const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"][data-confirmation]')!;
+      expect(dialog().textContent).toContain("Codex");
+      const buttons = () => dialog().querySelectorAll<HTMLButtonElement>("button");
+      expect(buttons()).toHaveLength(2);
+      await act(async () => buttons()[0].click());
+      expect(mock.removeAgentSkill).not.toHaveBeenCalled();
+      await f.click("移除配置");
+      await act(async () => buttons()[1].click());
+      expect(mock.removeAgentSkill).toHaveBeenCalledWith("codex");
     } finally { await f.dispose(); }
   });
 });

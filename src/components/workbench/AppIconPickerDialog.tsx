@@ -145,7 +145,7 @@ export function AppIconPickerDialog({
       </Dialog>
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(next) => !next && !busy && setDeleteTarget(null)}>
-        <DialogContent className="settings-aux-dialog w-[calc(100vw-32px)] max-w-sm">
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("删除“")}{deleteTarget?.name}”？</DialogTitle>
             <DialogDescription>{uiText("头像会从历史中移除，删除后无法恢复。")}</DialogDescription>

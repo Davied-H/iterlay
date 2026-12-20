@@ -10,7 +10,7 @@ import {
   Image as ImageIcon,
   Loader2,
   Minus,
-  Play,
+  Sparkles,
   Plus,
   SlidersHorizontal
 } from "lucide-react";
@@ -156,19 +156,19 @@ function GenerationNodeComponent({ id, data, selected }: NodeProps): React.React
     const textarea = promptRef.current;
     if (!node || !composer || !textarea) return;
 
-    const previousHeight = textarea.style.height;
-    textarea.style.height = "0px";
+    // 测量时暂时取消弹性拉伸，删减长提示词后卡片才能恢复紧凑高度。
+    const previousFlex = textarea.style.flex;
+    textarea.style.flex = "0 0 0px";
     const contentHeight = textarea.scrollHeight;
-    textarea.style.height = previousHeight;
+    textarea.style.flex = previousFlex;
     const promptShell = textarea.parentElement;
     const promptMeta = promptShell?.querySelector<HTMLElement>(".canvas-generation-prompt-meta");
     const promptShellMinHeight = promptShell ? Number.parseFloat(getComputedStyle(promptShell).minHeight) || 0 : 0;
     const promptShellHeight = Math.max(promptShellMinHeight, contentHeight + (promptMeta?.offsetHeight ?? 0));
-    const fixedHeight = node.clientHeight - composer.clientHeight;
+    const fixedHeight = node.offsetHeight - composer.clientHeight;
     const reference = composer.querySelector<HTMLElement>(".canvas-generation-reference");
-    const imageTray = composer.querySelector<HTMLElement>(".canvas-generation-image-tray");
     const requiredHeight = clampGenerationNodeHeight(
-      fixedHeight + outerBlockSize(reference) + promptShellHeight + outerBlockSize(imageTray)
+      fixedHeight + outerBlockSize(reference) + promptShellHeight
     );
     minimumHeightRef.current = requiredHeight;
     const nextHeight = manualHeight ? Math.max(nodeHeight, requiredHeight) : requiredHeight;
@@ -178,13 +178,13 @@ function GenerationNodeComponent({ id, data, selected }: NodeProps): React.React
     if (Math.abs(nextHeight - displayHeight) >= 1 || heightMode !== nextMode) {
       onHeightChange?.(id, nextHeight, nextMode);
     }
-  }, [displayHeight, draft.prompt, heightMode, id, manualHeight, nodeHeight, onHeightChange, referenceExpanded, referenceImages.length, upstreamPrompt]);
+  }, [displayHeight, draft.prompt, error, status, heightMode, id, manualHeight, nodeHeight, onHeightChange, referenceExpanded, referenceImages.length, upstreamPrompt]);
 
   useLayoutEffect(() => {
     const textarea = promptRef.current;
     if (!textarea || document.activeElement !== textarea) return;
     setPromptOwnsWheel(textarea.scrollHeight > textarea.clientHeight + 1);
-  }, [draft.prompt, nodeHeight]);
+  }, [draft.prompt, nodeHeight, referenceExpanded, referenceImages.length, upstreamPrompt, error, status]);
 
   function update(patch: Partial<GenerationNodeConfig>): void {
     setDraft((current) => {
@@ -211,12 +211,17 @@ function GenerationNodeComponent({ id, data, selected }: NodeProps): React.React
       onPointerEnter={connectionPoints.showConnectionPoints}
       onPointerLeave={connectionPoints.scheduleConnectionPointsHide}
     >
+      <Handle type="source" position={Position.Right} id="system-output" isConnectable={false} className="canvas-programmatic-handle" />
       <NodeHandles nodeId={id} onConnectionHandlePointerDown={onConnectionHandlePointerDown} />
       <header className="canvas-workflow-node__header">
         <span className="canvas-workflow-node__icon canvas-workflow-node__icon--generation">
           <ImageIcon aria-hidden />
         </span>
         <span className="canvas-workflow-node__title">{title}</span>
+        {comicFrameRole && latestGenerationId && latestGenerationId !== lastGenerationId ? (
+          <button type="button" disabled={busy} className="nodrag canvas-generation-adopt" onClick={() => onAdopt?.(id, latestGenerationId)}>
+            <Check aria-hidden className="h-3.5 w-3.5" />{uiText("采用此版本")}</button>
+        ) : null}
         <span
           role="status"
           aria-live="polite"
@@ -258,7 +263,7 @@ function GenerationNodeComponent({ id, data, selected }: NodeProps): React.React
                   <ChevronDown aria-hidden />
                 </button>
               </div>
-              <p>{upstreamPrompt}</p>
+              <p className="nowheel">{upstreamPrompt}</p>
             </div>
           ) : null}
           <div className="canvas-generation-prompt-shell">
@@ -297,9 +302,17 @@ function GenerationNodeComponent({ id, data, selected }: NodeProps): React.React
               }}
             />
             <div className="canvas-generation-prompt-meta">
-              <span className={cn("canvas-generation-shortcut", draft.prompt.trim() && "canvas-generation-shortcut--active")}>
-                {uiText("⌘ Enter 生成")}</span>
-              <span>{draft.prompt.length} / {GENERATION_PROMPT_MAX_LENGTH}</span>
+              {referenceImages.length > 0 ? (
+                <div className="canvas-generation-image-tray" aria-label={uiText("参考图")}>
+                  {referenceImages.slice(0, 4).map((image, index) => (
+                    <span className="canvas-generation-thumb" key={image.id}>
+                      <img src={image.dataUrl || image.path} alt={uiText("参考图 {{ui:0}}", [index + 1])} />
+                    </span>
+                  ))}
+                  <span className="canvas-generation-reference-count">{uiText("参考图 ")}{Math.min(referenceImages.length, 4)}/4</span>
+                </div>
+              ) : null}
+              <span className="canvas-generation-length">{draft.prompt.length} / {GENERATION_PROMPT_MAX_LENGTH}</span>
             </div>
             <GenerationPromptResizeHandle
               id={id}
@@ -316,59 +329,44 @@ function GenerationNodeComponent({ id, data, selected }: NodeProps): React.React
               setNodeHeight={setNodeHeight}
             />
           </div>
-          {referenceImages.length > 0 ? (
-            <div className="canvas-generation-image-tray" aria-label={uiText("参考图")}>
-              {referenceImages.slice(0, 4).map((image, index) => (
-                <span className="canvas-generation-thumb" key={image.id}>
-                  <img src={image.dataUrl || image.path} alt={uiText("参考图 {{ui:0}}", [index + 1])} />
-                  <small>{uiText("参考")}</small>
-                </span>
-              ))}
-              <span className="canvas-generation-reference-count">{uiText("参考图 ")}{Math.min(referenceImages.length, 4)}/4</span>
-            </div>
-          ) : null}
         </div>
-        <div className="canvas-generation-settings">
-          <input
-            aria-label={uiText("生成模型")}
-            value={draft.model}
-            disabled={busy}
-            className="canvas-generation-setting canvas-generation-setting--model"
-            onChange={(event) => update({ model: event.target.value })}
-            onBlur={finish}
-          />
-          <GenerationNodeSettingsPicker
-            size={draft.size}
-            count={draft.count}
-            maxCount={Math.min(8, getProviderMaxImageCount(provider))}
-            provider={provider}
-            disabled={busy}
-            onChange={update}
-          />
-        </div>
+        {status === "failed" && error ? (
+          <div className="canvas-generation-error text-destructive" role="alert" title={error}>{error}</div>
+        ) : null}
       </div>
 
       <footer className="nodrag canvas-generation-footer" onPointerDown={(event) => event.stopPropagation()}>
-        <span className={cn("canvas-generation-summary", status === "failed" && error && "text-destructive")} role={status === "failed" && error ? "alert" : undefined} title={error}>
-          {status === "failed" && error
-            ? error
-            : generationInputSummary(Boolean(upstreamPrompt), referenceImages.length)}
-        </span>
-        {comicFrameRole && latestGenerationId && latestGenerationId !== lastGenerationId ? (
-          <button type="button" disabled={busy} className="canvas-generation-run" onClick={() => onAdopt?.(id, latestGenerationId)}>
-            <Check aria-hidden className="h-3.5 w-3.5" />{uiText("采用此版本")}</button>
-        ) : null}
+        <input
+          aria-label={uiText("生成模型")}
+          title={draft.model}
+          placeholder={uiText("生成模型")}
+          value={draft.model}
+          disabled={busy}
+          className="canvas-generation-setting"
+          onChange={(event) => update({ model: event.target.value })}
+          onBlur={finish}
+        />
+        <GenerationNodeSettingsPicker
+          size={draft.size}
+          count={draft.count}
+          maxCount={Math.min(8, getProviderMaxImageCount(provider))}
+          provider={provider}
+          disabled={busy}
+          onChange={update}
+        />
         <button
           type="button"
           disabled={busy}
           aria-label={busy ? generationStatusLabel(status) : uiText("运行生成节点")}
           className="canvas-generation-run"
+          title={uiText("⌘ Enter 生成")}
+          aria-keyshortcuts="Meta+Enter Control+Enter"
           onClick={() => {
             flush();
             onRun?.(id, draft);
           }}
         >
-          {busy ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Play aria-hidden className="h-3.5 w-3.5" />}
+          {busy ? <Loader2 aria-hidden className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" /> : <Sparkles aria-hidden className="h-3.5 w-3.5" />}
           {busy ? generationStatusLabel(status) : uiText("生成图片")}
         </button>
       </footer>
@@ -414,13 +412,13 @@ function GenerationNodeSettingsPicker({
         <button
           type="button"
           disabled={disabled}
+          title={size === "auto" ? uiText("自动") : size}
           aria-label={uiText("生成设置")}
           aria-expanded={open}
           className="canvas-generation-settings-trigger"
         >
           <SlidersHorizontal aria-hidden />
           <span>{count} {uiText("张")}</span>
-          <span aria-hidden className="canvas-generation-settings-trigger__divider" />
           <span className="canvas-generation-settings-trigger__size">{size === "auto" ? uiText("自动") : size}</span>
           <ChevronDown aria-hidden className="canvas-generation-settings-trigger__chevron" />
         </button>
@@ -615,14 +613,6 @@ function GenerationStatusIcon({ status }: { status: GenerationNodeStatus }): Rea
   if (status === "succeeded") return <Check aria-hidden className="h-3 w-3" />;
   if (status === "failed") return <CircleAlert aria-hidden className="h-3 w-3" />;
   return <Circle aria-hidden className="h-3 w-3" />;
-}
-
-function generationInputSummary(hasPromptReference: boolean, referenceCount: number): string {
-  const parts = [
-    hasPromptReference ? "1 条引用" : "",
-    referenceCount > 0 ? `${Math.min(referenceCount, 4)} 张参考图` : ""
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "等待输入";
 }
 
 function configFromData(data: GenerationNodeData): GenerationNodeConfig {

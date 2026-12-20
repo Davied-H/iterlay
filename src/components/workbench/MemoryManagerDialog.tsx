@@ -1,3 +1,4 @@
+import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import { useUiText } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Clock3, FileText, Loader2, MessageSquareText, RefreshCw, Search, Sparkles, Trash2 } from "lucide-react";
@@ -70,6 +71,7 @@ export function MemoryManagerDialog({
   onStatsChange
 }: MemoryManagerDialogProps): React.ReactElement {
   const uiText = useUiText();
+  const { confirmAction, confirmationDialog } = useConfirmAction();
 
   const [memories, setMemories] = useState<AssistantMemoryDetail[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -164,7 +166,6 @@ export function MemoryManagerDialog({
   }
 
   async function deleteMemory(memory: AssistantMemoryDetail): Promise<void> {
-    if (!window.confirm("删除这条记忆？删除后，相同的已有来源记录不会再次生成它。")) return;
     setDeletingId(memory.id);
     setError(null);
     try {
@@ -304,7 +305,12 @@ export function MemoryManagerDialog({
                       size="sm"
                       className="shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       disabled={deletingId === selected.id}
-                      onClick={() => void deleteMemory(selected)}
+                      onClick={() => confirmAction({
+                        title: uiText("删除记忆"),
+                        description: uiText("删除后，不会再从相同的已有记录生成这条记忆。"),
+                        action: uiText("删除"), destructive: true,
+                        onConfirm: () => void deleteMemory(selected)
+                      })}
                     >
                       {deletingId === selected.id
                         ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -375,6 +381,7 @@ export function MemoryManagerDialog({
             )}
           </main>
         </div>
+        {confirmationDialog}
       </DialogContent>
     </Dialog>
   );

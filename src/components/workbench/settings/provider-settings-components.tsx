@@ -43,7 +43,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  ChevronsUpDown,
+  ChevronDown,
   Eye,
   EyeOff,
   Image as ImageIcon,
@@ -1434,12 +1434,12 @@ export function ProviderModelCombobox({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
-          className={cn("flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", triggerClassName)}
+          className={cn("compact-select-trigger w-full", triggerClassName)}
         >
           <span className={cn("min-w-0 flex-1 truncate", !value && "text-muted-foreground")}>
             {value || placeholder}
           </span>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -1448,7 +1448,7 @@ export function ProviderModelCombobox({
         sideOffset={6}
         collisionBoundary={portalContainer}
         collisionPadding={8}
-        className="w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[var(--radix-popover-content-available-width)] overflow-hidden rounded-lg p-0"
+        className="compact-menu w-[max(var(--radix-popover-trigger-width),16rem)] max-w-[var(--radix-popover-content-available-width)] overflow-hidden rounded-lg p-0"
       >
         <div className="relative border-b border-border p-2">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -1463,7 +1463,7 @@ export function ProviderModelCombobox({
               }
             }}
             placeholder={uiText("搜索模型 ID 或提供商")}
-            className="pl-8 pr-8"
+            className="h-7 pl-8 pr-8 text-xs"
           />
           {loading ? (
             <Loader2 className="pointer-events-none absolute right-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -1491,7 +1491,7 @@ export function ProviderModelCombobox({
               type="button"
               onClick={() => choose("")}
               className={cn(
-                "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 !value && "bg-accent/60"
               )}
             >
@@ -1517,7 +1517,7 @@ export function ProviderModelCombobox({
                     type="button"
                     onClick={() => choose(model.id)}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected && "bg-accent/60"
                     )}
                   >
@@ -1527,7 +1527,7 @@ export function ProviderModelCombobox({
                         <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{model.ownedBy}</span>
                       ) : null}
                       {showOpenRouterPricing ? (
-                        <span className="mt-1 block text-xs leading-5 tabular-nums text-muted-foreground">
+                        <span className="mt-1 block text-[11px] leading-4 tabular-nums text-muted-foreground">
                           <span className="block break-words">{price?.usd ?? (locale === "zh-CN" ? "价格未提供" : "Price unavailable")}</span>
                           {price?.cny ? <span className="block break-words">{price.cny}</span> : null}
                         </span>
@@ -1688,12 +1688,12 @@ export function FalModelCombobox({
           role="combobox"
           aria-expanded={open}
           disabled={disabled}
-          className={cn("flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50", triggerClassName)}
+          className={cn("compact-select-trigger w-full", triggerClassName)}
         >
           <span className={cn("min-w-0 flex-1 truncate", !value && "text-muted-foreground")}>
             {value || placeholder}
           </span>
-          <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -1702,7 +1702,7 @@ export function FalModelCombobox({
         sideOffset={6}
         collisionBoundary={portalContainer}
         collisionPadding={8}
-        className="w-[max(var(--radix-popover-trigger-width),20rem)] max-w-[var(--radix-popover-content-available-width)] overflow-hidden rounded-lg p-0"
+        className="compact-menu w-[max(var(--radix-popover-trigger-width),16rem)] max-w-[var(--radix-popover-content-available-width)] overflow-hidden rounded-lg p-0"
       >
         <div className="relative border-b border-border p-2">
           <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -1717,7 +1717,7 @@ export function FalModelCombobox({
               }
             }}
             placeholder={uiText("搜索模型名称或 endpoint ID")}
-            className="pl-8 pr-8"
+            className="h-7 pl-8 pr-8 text-xs"
           />
           {loading ? (
             <Loader2 className="pointer-events-none absolute right-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -1757,7 +1757,7 @@ export function FalModelCombobox({
                     title={model.description}
                     onClick={() => choose(model.endpointId)}
                     className={cn(
-                      "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex w-full items-start gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected && "bg-accent/60"
                     )}
                   >
@@ -2174,15 +2174,15 @@ export function AiRouteRow({
                 type="button"
                 disabled={disabled}
                 aria-label={uiText("选择{{ui:0}}", [title])}
-                className="flex h-11 w-full min-w-0 items-center gap-3 rounded-md border border-input bg-background px-3 text-left transition-colors hover:border-foreground/25 hover:bg-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                className="compact-select-trigger w-full"
               >
-                <span className="min-w-0 flex-1 truncate text-sm text-foreground">{current?.model || uiText("选择模型")}</span>
+                <span className="min-w-0 flex-1 truncate text-xs text-foreground">{current?.model || uiText("选择模型")}</span>
                 <span className="max-w-[40%] truncate text-[11px] text-muted-foreground">{current?.name || uiText("尚未连接服务")}</span>
-                {saving ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" /> : <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                {saving ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
               </button>
             </PopoverTrigger>
-            <PopoverContent portalContainer={portalContainer} align="start" className="w-[var(--radix-popover-trigger-width)] min-w-[280px] overflow-hidden rounded-lg p-0">
-              <div className="max-h-[320px] overflow-y-auto p-1.5">
+            <PopoverContent portalContainer={portalContainer} align="start" className="compact-menu w-[var(--radix-popover-trigger-width)] min-w-[min(240px,90vw)] max-w-[90vw] overflow-hidden rounded-lg p-0">
+              <div className="max-h-[320px] overflow-y-auto p-1">
                 {availableOptions.map((option) => {
                   const selected = option.id === current?.id;
                   return (
@@ -2191,7 +2191,7 @@ export function AiRouteRow({
                       type="button"
                       aria-current={selected ? "true" : undefined}
                       className={cn(
-                        "flex w-full items-center gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        "flex w-full items-center gap-3 rounded-md px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected ? "bg-accent" : "hover:bg-accent/65"
                       )}
                       onClick={() => {
@@ -2200,7 +2200,7 @@ export function AiRouteRow({
                       }}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm text-foreground">{option.model}</span>
+                        <span className="block truncate text-xs text-foreground">{option.model}</span>
                         <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{option.name}{option.detail ? ` · ${option.detail}` : ""}</span>
                       </span>
                       {selected ? <Check className="h-4 w-4 shrink-0" strokeWidth={2.5} /> : null}

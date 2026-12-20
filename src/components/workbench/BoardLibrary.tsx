@@ -1,7 +1,7 @@
 import { translateSourceText } from "@/i18n/ui-text";
 import { useI18n, useUiText } from "@/i18n";
 import { useBoardLibraryWindow } from "@/features/boards/use-board-library-window";
-import { useEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent as ReactDragEvent } from "react";
 import {
   ArrowDownUp,
   ArrowDownAZ,
@@ -92,6 +92,23 @@ export function BoardLibrary({
   const [isFileDragActive, setIsFileDragActive] = useState(false);
   const [importingCount, setImportingCount] = useState(0);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [toolsInHeader, setToolsInHeader] = useState(false);
+  const headerSpaceRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const space = headerSpaceRef.current;
+    const tools = toolsRef.current;
+    if (!space || !tools) return;
+    // 空位宽度独立于工具组，保留一段可拖动窗口的区域。
+    const measure = () => setToolsInHeader(space.clientWidth >= tools.offsetWidth + 48);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(space);
+    observer.observe(tools);
+    return () => observer.disconnect();
+  }, [toolsInHeader]);
+
   const dragDepthRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const boardRowRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -417,6 +434,81 @@ export function BoardLibrary({
     );
   }
 
+  const showControlsRow = !toolsInHeader || boardCounts.empty > 0;
+  const boardTools = (
+    <div ref={toolsRef} className="ml-auto flex w-max shrink-0 items-center gap-3 [-webkit-app-region:no-drag]">
+      {hasCustomizedView ? <Button
+        variant="ghost" size="icon" className="h-8 w-8 shrink-0"
+        aria-label={uiText("重置筛选与排序")} title={uiText("重置筛选与排序")} disabled={interactionLocked}
+        onClick={() => { setQuery(""); setFilter("all"); setSort("updated"); }}
+      ><RotateCcw className="h-3.5 w-3.5" /></Button> : null}
+      <div className="board-library-display-controls flex shrink-0 items-center gap-2">
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground"
+              aria-label={uiText("画板排序：{{ui:0}}", [sortLabel])}
+              title={uiText("画板排序：{{ui:0}}", [sortLabel])}
+              disabled={interactionLocked}
+            >
+              <ArrowDownUp className="h-3.5 w-3.5" />
+              <span>{sortLabel}</span>
+              <ChevronDown className="h-3 w-3" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={5} className="board-sort-menu">
+            <DropdownMenuRadioGroup value={sort} onValueChange={(value) => {
+              if (value === "updated" || value === "created" || value === "name") setSort(value);
+            }}>
+              {([
+                ["updated", "最近更新", Clock3],
+                ["created", "创建时间", CalendarDays],
+                ["name", "名称", ArrowDownAZ]
+              ] as const).map(([value, label, Icon]) => (
+                <DropdownMenuRadioItem key={value} value={value} className="board-sort-option">
+                  <Icon className="board-sort-icon" aria-hidden="true" />
+                  <span>{uiText(label)}</span>
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="flex rounded-md border border-border bg-background p-0.5" role="group" aria-label={uiText("画板视图")}>
+          <button
+            type="button"
+            aria-label={uiText("列表模式")}
+            aria-pressed={view === "list"}
+            title={uiText("列表模式")}
+            disabled={interactionLocked}
+            onClick={() => setView("list")}
+            className={cn(
+              "grid h-6 w-7 place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              view === "list" && "bg-accent text-foreground"
+            )}
+          >
+            <List className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label={uiText("卡片模式")}
+            aria-pressed={view === "grid"}
+            title={uiText("卡片模式")}
+            disabled={interactionLocked}
+            onClick={() => setView("grid")}
+            className={cn(
+              "grid h-6 w-7 place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              view === "grid" && "bg-accent text-foreground"
+            )}
+          >
+            <Grid2X2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div
       data-board-library-dropzone
@@ -437,7 +529,10 @@ export function BoardLibrary({
           {normalizedQuery || filter !== "all" ? uiText("{{ui:0}} 个结果", [filteredBoards.length]) : uiText("{{ui:0}} 个画板", [boards.length])}
         </span>
 
-        <div data-tour="library-actions" className="ml-auto flex min-w-0 items-center gap-2 [-webkit-app-region:no-drag]">
+        <div ref={headerSpaceRef} className="flex min-w-0 flex-1 justify-end">
+          {toolsInHeader && boardTools}
+        </div>
+        <div data-tour="library-actions" className="flex min-w-0 items-center gap-2 [-webkit-app-region:no-drag]">
           <div className="board-library-search flex h-8 min-w-0 items-center gap-2 rounded-md border border-input px-2.5 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
             <Search className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <input
@@ -485,9 +580,9 @@ export function BoardLibrary({
       </header>
 
       <div inert={isFileDragActive || isImporting ? true : undefined} className="min-h-0 flex flex-1 overflow-hidden">
-          <section className="flex min-w-0 flex-1 flex-col bg-muted/20" aria-labelledby="all-boards-heading">
+          <section className={cn("flex min-w-0 flex-1 flex-col bg-muted/20", !showControlsRow && "pt-4")} aria-labelledby="all-boards-heading">
             <h2 id="all-boards-heading" className="sr-only">{normalizedQuery ? uiText("搜索结果") : uiText("所有画板")}</h2>
-              <div data-board-controls className="flex shrink-0 items-center justify-between gap-4">
+              {showControlsRow && <div data-board-controls className="flex shrink-0 items-center justify-between gap-4">
                 {boardCounts.empty > 0 ? <LibraryFilterTabs
                   value={filter}
                   options={[
@@ -500,78 +595,8 @@ export function BoardLibrary({
                   disabled={interactionLocked}
                   onValueChange={setFilter}
                 /> : null}
-                <div className="board-library-tools ml-auto flex items-center gap-3">
-                {hasCustomizedView ? <Button
-                  variant="ghost" size="icon" className="h-8 w-8 shrink-0"
-                  aria-label={uiText("重置筛选与排序")} title={uiText("重置筛选与排序")} disabled={interactionLocked}
-                  onClick={() => { setQuery(""); setFilter("all"); setSort("updated"); }}
-                ><RotateCcw className="h-3.5 w-3.5" /></Button> : null}
-                <div className="board-library-display-controls flex shrink-0 items-center gap-2">
-                  <DropdownMenu modal={false}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 gap-1.5 px-2 text-[11px] font-medium text-muted-foreground"
-                        aria-label={uiText("画板排序：{{ui:0}}", [sortLabel])}
-                        title={uiText("画板排序：{{ui:0}}", [sortLabel])}
-                        disabled={interactionLocked}
-                      >
-                        <ArrowDownUp className="h-3.5 w-3.5" />
-                        <span>{sortLabel}</span>
-                        <ChevronDown className="h-3 w-3" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={5} className="board-sort-menu">
-                      <DropdownMenuRadioGroup value={sort} onValueChange={(value) => {
-                        if (value === "updated" || value === "created" || value === "name") setSort(value);
-                      }}>
-                        {([
-                          ["updated", "最近更新", Clock3],
-                          ["created", "创建时间", CalendarDays],
-                          ["name", "名称", ArrowDownAZ]
-                        ] as const).map(([value, label, Icon]) => (
-                          <DropdownMenuRadioItem key={value} value={value} className="board-sort-option">
-                            <Icon className="board-sort-icon" aria-hidden="true" />
-                            <span>{uiText(label)}</span>
-                          </DropdownMenuRadioItem>
-                        ))}
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                <div className="flex rounded-md border border-border bg-background p-0.5" role="group" aria-label={uiText("画板视图")}>
-                  <button
-                    type="button"
-                    aria-label={uiText("列表模式")}
-                    aria-pressed={view === "list"}
-                    title={uiText("列表模式")}
-                    disabled={interactionLocked}
-                    onClick={() => setView("list")}
-                    className={cn(
-                      "grid h-6 w-7 place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      view === "list" && "bg-accent text-foreground"
-                    )}
-                  >
-                    <List className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={uiText("卡片模式")}
-                    aria-pressed={view === "grid"}
-                    title={uiText("卡片模式")}
-                    disabled={interactionLocked}
-                    onClick={() => setView("grid")}
-                    className={cn(
-                      "grid h-6 w-7 place-items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      view === "grid" && "bg-accent text-foreground"
-                    )}
-                  >
-                    <Grid2X2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                </div>
-                </div>
-              </div>
+                {!toolsInHeader && boardTools}
+              </div>}
 
             {boards.length > 0 && view === "list" ? (
               <div data-board-list-header className="grid h-8 shrink-0 grid-cols-[minmax(14rem,1fr)_4.5rem] items-center border-b border-border bg-background/40 px-3 text-[11px] font-medium text-muted-foreground min-[900px]:grid-cols-[minmax(14rem,1fr)_4rem_7rem_6rem_4.5rem] min-[900px]:px-4">
@@ -763,11 +788,11 @@ export function BoardLibrary({
           if (!open && !isDeleting) setDeleteTarget(null);
         }}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("删除画板")}</DialogTitle>
             <DialogDescription>
-              「{deleteTarget?.name}{uiText("」将移入回收站，并按回收站设置自动清理。清理前可随时恢复。")}</DialogDescription>
+              「{deleteTarget?.name}{uiText("」将移入回收站，自动清理前可恢复。")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" disabled={isDeleting} onClick={() => setDeleteTarget(null)}>

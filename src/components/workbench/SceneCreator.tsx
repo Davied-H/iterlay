@@ -1424,7 +1424,7 @@ export function SceneCreator({
                   value={draft.category}
                   onValueChange={(value) => updateDraft({ category: value as SceneDraft["category"] })}
                 >
-                  <SelectTrigger className="h-10">{SCENE_CATEGORY_LABELS[draft.category]}</SelectTrigger>
+                  <SelectTrigger>{SCENE_CATEGORY_LABELS[draft.category]}</SelectTrigger>
                   <SelectContent>
                     {CATEGORY_OPTIONS.map(([value, label]) => (
                       <SelectItem key={value} value={value}>{label}</SelectItem>
@@ -1815,7 +1815,7 @@ export function SceneCreator({
       </div>
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent>
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("删除“")}{persistedScene?.name ?? draft.name}”？</DialogTitle>
             <DialogDescription>{uiText("模板及其示例会被删除，此操作无法恢复。")}</DialogDescription>

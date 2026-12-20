@@ -73,11 +73,12 @@ async function openVideoProviderSubmenu(providerName: string): Promise<HTMLButto
 }
 
 describe("video canvas node UI", () => {
-  it.each([1, 2, 30])("shows individual video/code actions only for single selection (count=%s)", (count) => {
+  it.each([1, 2, 30])("shows individual video/code actions only for single selection (count=%s)", async (count) => {
     renderCanvasNode({
       id: "video", type: "videoNode", position: { x: 0, y: 0 }, selected: true,
       data: { video: { id: "video", path: "/video.mp4", status: "completed" } }
     }, { videoNode: VideoNode }, count);
+    await act(async () => { await vi.dynamicImportSettled(); });
     expect(document.querySelector('[aria-label="视频操作"]') !== null).toBe(count === 1);
     act(() => root?.render(createElement(CanvasSelectionCountContext.Provider, { value: count },
       createElement(ReactFlow, { nodes: [{
@@ -100,7 +101,7 @@ describe("video canvas node UI", () => {
     };
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 },
       data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
-    const run = document.querySelector<HTMLButtonElement>(".canvas-generation-run")!;
+    const run = document.querySelector<HTMLButtonElement>(".video-gen-run")!;
     const prompt = document.querySelector<HTMLTextAreaElement>("textarea")!;
     expect(run.disabled).toBe(true);
     expect(prompt.getAttribute("aria-required")).toBe("true");
@@ -110,7 +111,7 @@ describe("video canvas node UI", () => {
     expect(hint?.closest("footer")).not.toBeNull();
     expect(hint?.textContent).toContain("先填写视频描述");
     expect(hint?.getAttribute("role")).not.toBe("alert");
-    expect(document.querySelector(".video-generation-prompt-section [role='alert']")).toBeNull();
+    expect(document.querySelector(".canvas-generation-prompt-shell [role='alert']")).toBeNull();
     await act(async () => {
       run.click();
       prompt.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
@@ -122,7 +123,7 @@ describe("video canvas node UI", () => {
       prompt.dispatchEvent(new Event("input", { bubbles: true }));
     });
     expect(run.disabled).toBe(false);
-    expect(document.querySelector(".video-generation-prompt-hint")).toBeNull();
+    expect(document.querySelector('[id^=video-prompt-error-]')).toBeNull();
     await act(async () => run.click());
     expect(status === "failed" ? onRetry : onRun).toHaveBeenCalledWith("generator", expect.objectContaining({ prompt: "镜头缓慢推进" }));
   });
@@ -393,7 +394,7 @@ describe("video canvas node UI", () => {
     };
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("能力未知");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(true);
   });
 
   it("shows mode, video reference port, and audio attachment actions", () => {
@@ -420,16 +421,16 @@ describe("video canvas node UI", () => {
 
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
-    expect(document.querySelector<HTMLButtonElement>('.video-generation-mode button[aria-pressed="true"]')?.textContent).toBe("改编");
-    expect(document.querySelector(".video-generation-mode-detail")?.textContent).toContain("结果保存为原视频的新版本");
+    expect(document.querySelector<HTMLButtonElement>('.video-gen-mode-row button[aria-pressed="true"]')?.textContent).toBe("改编");
+    expect(document.querySelector(".video-gen-mode-detail")?.textContent).toContain("结果保存为原视频的新版本");
     expect(document.querySelector('.video-generation-port--video-reference')).not.toBeNull();
-    expect(document.querySelector('.video-generation-video-reference')?.textContent).toContain("source.mp4");
-    expect(document.querySelector('.video-generation-video-reference')?.textContent).toContain("源视频");
-    expect(document.querySelector('.video-generation-audio-chip')?.textContent).toContain("voice.wav");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.textContent).toContain("生成新版本");
+    expect(document.querySelector('.video-gen-video-chip')?.textContent).toContain("source.mp4");
+    expect(document.querySelector('.video-gen-video-chip')?.textContent).toContain("源视频");
+    expect(document.querySelector('.video-gen-audio-strip > span')?.textContent).toContain("voice.wav");
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.textContent).toContain("生成新版本");
 
     act(() => buttonByLabel("移除参考音频 voice.wav").click());
-    act(() => document.querySelector<HTMLButtonElement>(".video-generation-audio-add")?.click());
+    act(() => document.querySelector<HTMLButtonElement>("[aria-label='参考音频']")?.click());
 
     expect(onRemoveAudio).toHaveBeenCalledWith("generator", data.referenceAudios?.[0]);
     expect(onChooseAudio).toHaveBeenCalledWith("generator");
@@ -504,19 +505,19 @@ describe("video canvas node UI", () => {
 
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
-    const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".video-generation-mode button"));
+    const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>(".video-gen-mode-row button"));
     expect(modeButtons.map((button) => button.textContent)).toEqual(["新建", "改编", "继续"]);
     expect(modeButtons[0].disabled).toBe(false);
     expect(modeButtons[1].disabled).toBe(false);
     expect(modeButtons[1].title).toContain("连接一个源视频");
     expect(modeButtons[2].disabled).toBe(false);
-    expect(document.querySelector(".video-generation-mode-detail")?.textContent).toContain("创建一个全新视频");
-    expect(document.querySelector(".video-generation-prompt-section label")?.textContent).toBe("视频描述");
+    expect(document.querySelector(".video-gen-mode-detail")?.textContent).toContain("创建一个全新视频");
+    expect(document.querySelector(".canvas-generation-prompt")?.getAttribute("aria-label")).toBe("视频描述");
 
     act(() => modeButtons[1].click());
-    expect(document.querySelector(".video-generation-mode-detail")?.textContent).toContain("请连接一个源视频");
-    expect(document.querySelector(".video-generation-prompt-section label")?.textContent).toBe("改编要求");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(true);
+    expect(document.querySelector(".video-gen-mode-detail")?.textContent).toContain("请连接一个源视频");
+    expect(document.querySelector(".canvas-generation-prompt")?.getAttribute("aria-label")).toBe("改编要求");
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(true);
   });
 
   it("hides advanced video modes by default", () => {
@@ -536,10 +537,10 @@ describe("video canvas node UI", () => {
 
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
-    expect(document.querySelector(".video-generation-mode")).toBeNull();
-    expect(document.querySelector(".video-generation-mode-detail")).toBeNull();
+    expect(document.querySelector(".video-gen-mode-row")).toBeNull();
+    expect(document.querySelector(".video-gen-mode-detail")).toBeNull();
     expect(document.querySelector("[data-video-generation-node]")?.getAttribute("data-advanced-video-modes")).toBe("false");
-    expect(document.querySelector(".video-generation-prompt-section label")?.textContent).toBe("视频描述");
+    expect(document.querySelector(".canvas-generation-prompt")?.getAttribute("aria-label")).toBe("视频描述");
   });
 
   it("accepts a connected video as the source for remix", () => {
@@ -560,9 +561,9 @@ describe("video canvas node UI", () => {
 
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
-    expect(document.querySelector(".video-generation-mode-detail")?.textContent).toContain("结果保存为原视频的新版本");
-    expect(document.querySelector(".video-generation-video-reference small")?.textContent).toContain("源视频");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(false);
+    expect(document.querySelector(".video-gen-mode-detail")?.textContent).toContain("结果保存为原视频的新版本");
+    expect(document.querySelector(".video-gen-video-chip small")?.textContent).toContain("源视频");
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(false);
   });
 
   it("explains when the selected provider cannot remix a source video", () => {
@@ -584,8 +585,8 @@ describe("video canvas node UI", () => {
 
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
-    expect(document.querySelector(".video-generation-mode-detail")?.textContent).toContain("Iterlay 官方暂不支持改编视频");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(true);
+    expect(document.querySelector(".video-gen-mode-detail")?.textContent).toContain("Iterlay 官方暂不支持改编视频");
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(true);
   });
 
   it("blocks generation when semantic image references exceed the provider limit", () => {
@@ -610,7 +611,7 @@ describe("video canvas node UI", () => {
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("最多接收 9 张参考图");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(true);
   });
 
   it("selects a configured video provider and model atomically", async () => {
@@ -636,6 +637,7 @@ describe("video canvas node UI", () => {
 
     expect(document.querySelector('input[aria-label="视频生成模型"]')).toBeNull();
     await openVideoModelMenu();
+    expect(document.querySelector(".video-generation-model-menu [data-current]")?.textContent).toContain("火山方舟");
     let options = await openVideoProviderSubmenu("火山方舟");
     expect(options).toHaveLength(2);
     expect(options[0].querySelector("svg")).not.toBeNull();
@@ -714,7 +716,7 @@ describe("video canvas node UI", () => {
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
     expect(buttonByLabel("选择视频模型").textContent).toContain("模型不可用");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(true);
     expect(onChange).not.toHaveBeenCalled();
 
     await openVideoModelMenu();
@@ -742,7 +744,7 @@ describe("video canvas node UI", () => {
     renderCanvasNode({ id: "generator", type: "videoGenerationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { videoGenerationNode: VideoGenerationNode });
 
     expect(buttonByLabel("选择视频模型").textContent).toContain("连接不可用");
-    expect(document.querySelector<HTMLButtonElement>(".canvas-generation-run")?.disabled).toBe(true);
+    expect(document.querySelector<HTMLButtonElement>(".video-gen-run")?.disabled).toBe(true);
   });
 
   it("toggles generated audio without a composed-ref update loop", async () => {

@@ -132,7 +132,6 @@
 /* Keep each reply and its supporting process close together. */
 .create-chat-workspace .create-chat-thread { gap: 16px; padding-block: calc(var(--creation-header-height) + 20px) 24px; }
 .create-chat-workspace .assistant-process { margin: 10px 0 0; }
-.create-chat-workspace .assistant-process-section > summary { min-height: 28px; }
 .create-chat-workspace .create-chat-thinking { padding-block: 8px; }
 .create-chat-error-turn { min-width: 0; }
 .create-chat-assistant:empty { display: none; }
@@ -185,8 +184,8 @@
 .creation-agent-logo { width: 16px; height: 16px; flex: none; }
 .create-chat-agent-actions .creation-agent-model-trigger { max-width: 230px; gap: 7px; padding-inline: 8px 10px; }
 .creation-agent-model-trigger > .creation-agent-logo { opacity: 1; }
-.creation-agent-menu { width: 244px; max-width: calc(100vw - 24px); }
-.creation-agent-menu-row { min-height: 40px; padding: 8px; }
+.creation-agent-menu { width: 214px; max-width: calc(100vw - 24px); }
+.creation-agent-menu-row { min-height: 28px; padding: 4px 7px; }
 .creation-agent-menu-row[data-disabled] { pointer-events: none; opacity: .5; }
 .creation-agent-menu-row > svg:last-child { margin-left: 6px; }
 .creation-agent-menu-check { margin-left: auto; flex: none; color: var(--chat-ink); }

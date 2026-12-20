@@ -122,8 +122,7 @@
   padding: 0;
   border: 0;
 }
-.ct-question-field legend,
-.ct-field-label {
+.ct-question-field legend {
   display: block;
   margin: 0 0 10px;
   color: var(--ct-ink);

@@ -2,7 +2,6 @@ import { useUiLocale, useUiText } from "@/i18n";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useReactFlow } from "@xyflow/react";
 import {
-  Bot,
   ChevronDown,
   ChevronRight,
   Compass,
@@ -22,6 +21,7 @@ import {
   Trash2,
   Undo2
 } from "lucide-react";
+import { AgentHandoffDialog, type ContinueInAgent } from "./AgentHandoffDialog";
 import { LiaEdit } from "react-icons/lia";
 import type { BoardSummary } from "@shared/types";
 import { canvasSelectionSnapshot, type CanvasSelectionSnapshot } from "@/components/canvas/canvas-history";
@@ -65,7 +65,7 @@ interface TopBarProps {
   canBatchDownload: boolean;
   onBatchDownload: () => void;
   onExportBoard: () => void;
-  onContinueInAgent?: (agent: "codex" | "claude-code") => void;
+  onContinueInAgent?: ContinueInAgent;
   agentBusy?: boolean;
   onOpenImageDelivery?: () => void;
   canUndo: boolean;
@@ -211,15 +211,17 @@ export function TopBar({
             <Input
               autoFocus
               variant="inline"
+              onFocus={(event) => event.currentTarget.select()}
               value={nameDraft}
               onChange={(event) => setNameDraft(event.target.value)}
               onBlur={commitRename}
               onKeyDown={(event) => {
-                if (event.key === "Enter") commitRename();
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Enter") event.currentTarget.blur();
                 if (event.key === "Escape") setEditingName(false);
               }}
               aria-label={uiText("画板名称")}
-              className="h-7 w-[188px] px-2 text-sm font-medium [-webkit-app-region:no-drag]"
+              className="h-7 min-w-0 w-[clamp(14rem,28vw,26rem)] rounded-md bg-background/60 px-2 text-sm font-medium text-foreground hover:bg-background/75 focus-visible:bg-background/85 focus-visible:ring-foreground/10 focus-visible:shadow-[inset_0_-2px_0_hsl(var(--focus-accent)/0.65)] [-webkit-app-region:no-drag]"
             />
           ) : (
             // 引导的菜单步骤强制保持展开：忽略 Radix 的外部点击关闭请求，改用非模态避免锁住引导气泡。
@@ -482,27 +484,9 @@ export function TopBar({
             </Tooltip>
           ) : null}
 
-          {onContinueInAgent ? <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 data-[state=open]:bg-accent" disabled={agentBusy} aria-busy={agentBusy} aria-label={uiText("在 Agent 中继续")}>
-                    {agentBusy ? <Loader2 aria-hidden className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Bot aria-hidden className="h-4 w-4" />}
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>{uiText("在 Agent 中继续")}</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" sideOffset={6} className="w-48">
-              <DropdownMenuLabel>{uiText("选择 Agent")}</DropdownMenuLabel>
-              {(["codex", "claude-code"] as const).map((agent) => (
-                <DropdownMenuItem key={agent} disabled={agentBusy} onSelect={() => onContinueInAgent(agent)}>
-                  <Bot aria-hidden className="mr-2 h-4 w-4 text-muted-foreground" />
-                  {agent === "codex" ? "Codex" : "Claude Code"}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu> : null}
+          {onContinueInAgent ? (
+            <AgentHandoffDialog key={activeBoardId} boardName={boardName} busy={agentBusy} onContinue={onContinueInAgent} />
+          ) : null}
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>

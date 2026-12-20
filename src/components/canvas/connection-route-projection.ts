@@ -24,6 +24,31 @@ import {
 import { nodeRenderedHeight, nodeRenderedWidth } from "./canvas-node-layout";
 import { screenPxToFlow } from "./canvas-coordinates";
 
+import { BUSY_VIDEO_STATUSES, type GeneratedVideo } from "./video-node-model";
+import type { GeneratedImage } from "./image-node-model";
+
+/** 手动连线关闭时，只预览排队和生成中的结果线，保留撤销和保存需要的完整连接。 */
+export function previewPendingConnections(edges: Edge[], nodes: readonly Node[]): Edge[] {
+  if (!edges.length) return edges;
+  const pending = new Set<string>();
+  for (const node of nodes) {
+    const image = node.data.image as GeneratedImage | undefined;
+    const video = node.data.video as GeneratedVideo | undefined;
+    if ((node.type === "imageNode" && image?.pending)
+      || (node.type === "videoNode" && video?.status && BUSY_VIDEO_STATUSES.has(video.status))) {
+      pending.add(node.id);
+    }
+  }
+  return edges.map(edge => {
+    const preview = pending.has(edge.target) && edge.data?.kind !== "reference"
+      && (edge.sourceHandle === "system-output" || edge.data?.label === "生成结果");
+    return {
+      ...edge, hidden: !preview, selectable: false, selected: false, reconnectable: false, focusable: false,
+      data: preview ? { ...edge.data, previewOnly: true } : edge.data
+    };
+  });
+}
+
 interface BuildConnectionRouteDescriptorsOptions {
   nodes: readonly Node[];
   edges: readonly Edge[];
@@ -69,6 +94,7 @@ function autoReferenceTargetCoordinates(
   const groups = new Map<string, Array<{
     edge: Edge;
     center: number;
+    sourceCoordinate: number;
     min: number;
     max: number;
     movable: boolean;
@@ -86,11 +112,20 @@ function autoReferenceTargetCoordinates(
     const range = nodeAnchorAxisRange(targetNode, targetSide);
     const ratio = connectionAnchorRatio(data.targetAnchor) ?? 0.5;
     const center = range.min + (range.max - range.min) * ratio;
+    // 左右边按来源纵坐标排列，上下边按横坐标排列，避免自动连线互相穿过。
+    const source = nodeById.get(edge.source);
+    if (!source) continue;
+    const origin = pointOnNodeSideAtAnchor(
+      source,
+      connectionSide(edge.sourceHandle, Position.Bottom).toLowerCase() as ConnectionSide,
+      connectionAnchorRatio(data.sourceAnchor) ?? 0.5
+    );
     const key = `${edge.target}:${targetSide}`;
     const group = groups.get(key) ?? [];
     group.push({
       edge,
       center,
+      sourceCoordinate: targetSide === "left" || targetSide === "right" ? origin.y : origin.x,
       min: range.min,
       max: range.max,
       movable: videoGenerationTargetHandleAnchorRatio(edge.targetHandle, targetNode) === undefined
@@ -106,7 +141,7 @@ function autoReferenceTargetCoordinates(
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     const movable = group.filter((item) => item.movable)
-      .sort((left, right) => left.edge.id.localeCompare(right.edge.id));
+      .sort((left, right) => left.sourceCoordinate - right.sourceCoordinate || left.edge.id.localeCompare(right.edge.id));
     if (movable.length === 0) continue;
     const rangeMin = group[0].min;
     const rangeMax = group[0].max;
@@ -123,7 +158,7 @@ function autoReferenceTargetCoordinates(
     const clampedStart = Math.min(max - step * (movable.length - 1), Math.max(min, start));
     const occupied = group.filter((item) => !item.movable).map((item) => item.center);
 
-    movable.forEach((item, index) => {
+    const slots = movable.map((_, index) => {
       const preferred = clampedStart + step * index;
       const candidates = [preferred, min, max, ...occupied.flatMap((coordinate) => [
         coordinate - step,
@@ -133,9 +168,10 @@ function autoReferenceTargetCoordinates(
         .filter((coordinate) => occupied.every((other) => Math.abs(coordinate - other) >= step - 1e-6))
         .sort((left, right) => Math.abs(left - preferred) - Math.abs(right - preferred) || left - right);
       const coordinate = candidates[0] ?? preferred;
-      coordinates.set(item.edge.id, coordinate);
       occupied.push(coordinate);
-    });
+      return coordinate;
+    }).sort((a, b) => a - b);
+    movable.forEach((item, index) => coordinates.set(item.edge.id, slots[index]));
   }
   return coordinates;
 }

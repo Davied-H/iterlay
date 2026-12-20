@@ -32,9 +32,9 @@ describe("generation placeholders", () => {
       "generation"
     ]);
     expect(outputs.map((output) => output.placementPosition)).toEqual([
-      { x: 632, y: -204.25 },
-      { x: 632, y: 231.75 },
-      { x: 632, y: 535.75 }
+      { x: 632, y: -238.25 },
+      { x: 632, y: 197.75 },
+      { x: 632, y: 501.75 }
     ]);
   });
 

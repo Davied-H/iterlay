@@ -1,3 +1,4 @@
+import { ImageDeleteConfirmation } from "@/components/workbench/ImageDeleteConfirmation";
 import { findVacantCanvasPosition } from "@/components/canvas/canvas-vacant-position";
 import { projectedWorkflowNodeType, projectedWorkflowNodeSize } from "@/components/canvas/canvas-node-projection";
 import { useAgentSelection } from "@/features/boards/use-agent-selection";
@@ -10,6 +11,7 @@ import { CANVAS_EDITOR_FLUSH_EVENT, type BoardSavePayload } from "@shared/types"
 import { deliveryBoardVersions, deliveryNodeIndex } from "@shared/image-output-delivery";
 import { isOriginalFormatImage } from "@shared/image-output";
 import { automaticVideoPlacement } from "@/lib/automatic-video-placement";
+import { independentImagePrompt } from "@/lib/independent-image-prompt";
 import { connectTemplatePersistence, readPersistedTemplates } from "@/lib/template-persistence";
 import { CANVAS_STARTERS } from "@/components/code-canvas/model";
 import { OPEN_ASSISTANT_PERMISSIONS_EVENT } from "@shared/screen-access";
@@ -368,13 +370,13 @@ function GenerationConfirmationDialog({
 
   return (
     <Dialog open={confirmation !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="max-h-[min(720px,calc(100dvh-32px))] max-w-xl overflow-y-auto">
+      <DialogContent confirmation className="max-w-[432px]">
         <DialogHeader>
           <DialogTitle>{uiText(confirmation?.title ?? "确认生成")}</DialogTitle>
-          <DialogDescription>{uiText("确认后才会提交以下生成任务；取消不会调用 Provider。")}</DialogDescription>
+          <DialogDescription>{uiText("确认后提交任务，取消不会产生费用。")}</DialogDescription>
         </DialogHeader>
-        {confirmation ? <div className="grid gap-4">
-          <dl className="grid grid-cols-2 gap-x-5 gap-y-3 rounded-md bg-muted/60 p-3 text-xs">
+        {confirmation ? <div className="mt-1 grid gap-2">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-muted/60 p-2.5 text-xs">
             <div><dt className="text-muted-foreground">Provider</dt><dd className="mt-0.5 break-words font-medium">{confirmation.providerLabel}</dd></div>
             <div><dt className="text-muted-foreground">{uiText("模型")}</dt><dd className="mt-0.5 break-words font-medium">{confirmation.model}</dd></div>
             <div><dt className="text-muted-foreground">{uiText("任务数")}</dt><dd className="mt-0.5 font-medium">{confirmation.items.length}</dd></div>
@@ -383,7 +385,7 @@ function GenerationConfirmationDialog({
           </dl>
           {confirmation.costNote ? <p className="text-xs leading-relaxed text-muted-foreground">{uiText(confirmation.costNote)}</p> : null}
           <div className="divide-y divide-border border-y border-border" aria-label={uiText("生成确认任务")}>
-            {confirmation.items.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 py-3 text-sm">
+            {confirmation.items.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-2 text-xs">
               <span className="min-w-0"><b className="block break-words">{item.label}</b><small className="mt-0.5 block break-words text-muted-foreground">{uiText(item.task)}{item.quoteId ? ` · Quote ${item.quoteId}` : ""}</small></span>
               <b className="self-center whitespace-nowrap text-xs">{uiText(item.costLabel)}</b>
             </div>)}
@@ -2496,6 +2498,75 @@ export default function App(): React.ReactElement {
     iterlayToast
   });
 
+  async function resolveDistinctPrompts(
+    prompt: string,
+    count: number,
+    references: ReferenceImagePayload[],
+    workflowMode: GenerateImageInput["workflowMode"],
+    useCase?: GenerateImageInput["useCase"]
+  ): Promise<string[]> {
+    const result = await collaborateScene({
+      instruction: [
+        `请把下面这条图片需求拆成恰好 ${count} 个可直接生图的独立方向。`,
+        "每个方向只描述一张图片，必须有清晰可见的差异。",
+        "不要生成四宫格、拼图或一张图里包含多个版本。",
+        "每个 direction 的 prompt 都要包含完整主体和视觉要求，不能只写‘换一个’。",
+        `原始需求：${prompt.trim()}`
+      ].join("\n"),
+      referenceImages: references.map((reference) => ({
+        name: reference.name,
+        mimeType: reference.mimeType,
+        dataBase64: reference.dataBase64,
+        ...(reference.sourceNodeId ? { sourceNodeId: reference.sourceNodeId } : {})
+      })),
+      currentFields: [{ label: "原始图片需求", value: prompt.trim() }],
+      generationSettings: { count, maxCount: count },
+      clarificationRounds: 0,
+      recordInHistory: false,
+      assistantSurface: "canvas-prompt",
+      workflowMode,
+      useCase
+    });
+    const prompts = (result.directions ?? [])
+      .map((direction) => direction.prompt.trim())
+      .filter(Boolean)
+      .slice(0, count);
+    if (prompts.length !== count) {
+      throw new Error(`AI 只返回了 ${prompts.length} 个独立提示词，需要 ${count} 个。`);
+    }
+    return prompts;
+  }
+
+  async function generatePromptVariants(
+    sourceRect: ParticleBurstTrigger["rect"] | undefined,
+    prompt: string,
+    count: number
+  ): Promise<void> {
+    const requestedCount = Math.max(1, Math.min(getProviderMaxImageCount(activeProvider), Math.trunc(count) || 1));
+    if (requestedCount === 1) {
+      await generate(sourceRect, { prompt, n: 1 });
+      return;
+    }
+
+    try {
+      const prompts = await resolveDistinctPrompts(
+        prompt,
+        requestedCount,
+        inputRef.current.referenceImages,
+        inputRef.current.workflowMode,
+        inputRef.current.useCase
+      );
+      await Promise.all(prompts.map((variantPrompt, index) => generate(
+        index === 0 ? sourceRect : undefined,
+        { prompt: independentImagePrompt(variantPrompt), n: 1 },
+        { preservePrompt: true }
+      )));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "无法拆分独立提示词。";
+      toast.error(`多图提示词拆分失败：${message}`);
+    }
+  }
+
   function createWorkflowNode(
     type: "canvas" | "text" | "note" | "link" | "generation" | "video-generation" | "comic-setting" | "comic-character" | "comic-segment-script",
     position: CanvasDropPoint,
@@ -2525,6 +2596,7 @@ export default function App(): React.ReactElement {
       resolution?: string;
       generateAudio?: boolean;
       focusOnCreate?: boolean;
+      exactPosition?: boolean;
     }
   ): string {
     const base = {
@@ -2599,7 +2671,7 @@ export default function App(): React.ReactElement {
           width, height: saved?.height ?? (image.width && image.height ? width * image.height / image.width : width) };
       })
     ];
-    Object.assign(node, findVacantCanvasPosition(workflowRect(node), obstacles));
+    if (!initial?.exactPosition) Object.assign(node, findVacantCanvasPosition(workflowRect(node), obstacles));
     // 同一事件中连续创建时，后续节点立即把本节点作为障碍物。
     const nextNodes = [...workflowNodesRef.current, node];
     workflowNodesRef.current = nextNodes;
@@ -2789,19 +2861,22 @@ export default function App(): React.ReactElement {
         ...(adoptedFirstFrame ? { adoptedFirstFrame: { nodeId: adoptedFirstFrame.id, versionId: adoptedFirstFrame.jobId } } : {})
       } : undefined;
       if (node.comicFrameRole === "last-frame" && !adoptedFirstFrame) throw new Error("尾帧生成必须先采用并固定首帧版本。");
-      const outputs = await generate(undefined, {
+      const prompts = count > 1
+        ? await resolveDistinctPrompts(resolved.prompt, count, references, "generate")
+        : [resolved.prompt];
+      const outputs = (await Promise.all(prompts.map((prompt, index) => generate(undefined, {
         boardId: originBoardId,
         workflowMode: "generate",
         comicDramaContextSnapshot,
         generationNodeId: node.id,
-        prompt: resolved.prompt,
+        prompt: independentImagePrompt(prompt),
         model,
         size: node.size || "auto",
-        n: count,
+        n: 1,
         referenceImages: references,
         providerId: selectedImageProvider.id,
         ...metadata
-      }, { preservePrompt: true, placementAnchorId: node.id, preserveModelOverride: true });
+      }, { preservePrompt: true, placementAnchorId: index === 0 ? node.id : undefined, preserveModelOverride: true })))).flat();
       const completionPatch: Partial<BoardGenerationNode> = outputs.length > 0
         ? { status: "succeeded", ...(node.comicFrameRole ? { latestGenerationId: outputs[0].jobId } : { lastGenerationId: outputs[0].jobId }), error: undefined }
         : { status: "failed", error: "未生成可用图片" };
@@ -5133,17 +5208,18 @@ export default function App(): React.ReactElement {
   const [agentContinuing, setAgentContinuing] = useState(false);
   const agentContinuingRef = useRef(false);
 
-  async function continueInAgent(agent: "codex" | "claude-code"): Promise<void> {
-    if (agentContinuingRef.current) return;
+  async function continueInAgent(agent: "codex" | "claude-code", instruction?: string): Promise<boolean> {
+    if (agentContinuingRef.current) return false;
     const boardId = activeBoardRef.current?.id;
-    if (!boardId) return;
+    if (!boardId) return false;
     agentContinuingRef.current = true;
     setAgentContinuing(true);
     try {
       await persistBoard();
-      const result = await getImageWorkbenchApi().handoffToAgent({ boardId, nodeIds: selectedCanvasNodeIds, agent });
+      const result = await getImageWorkbenchApi().handoffToAgent({ boardId, nodeIds: selectedCanvasNodeIds, agent, instruction });
       toast.success(translateSourceText(result.delivery === "draft" ? "已打开 Codex 草稿，发送后继续。" : "已打开 Claude Code，可继续当前画板。"));
-    } catch (error) { reportWorkbenchError(error); }
+      return true;
+    } catch (error) { reportWorkbenchError(error); return false; }
     finally { agentContinuingRef.current = false; setAgentContinuing(false); }
   }
 
@@ -5622,7 +5698,7 @@ export default function App(): React.ReactElement {
           onBatchDownload={() => {
             void saveImagesAsZip(imagesRef.current.filter((image) => !image.pending));
           }}
-          onContinueInAgent={(agent) => void continueInAgent(agent)}
+          onContinueInAgent={continueInAgent}
           agentBusy={agentContinuing}
           onOpenImageDelivery={()=>void openImageDelivery()}
           onExportBoard={() => {
@@ -5972,7 +6048,7 @@ export default function App(): React.ReactElement {
           onPasteImages={(files) => void handlePastePromptImages(files)}
           onAddCanvasReference={(image) => void addImageReference(image)}
           onRemoveReference={removeReference}
-          onGenerate={(rect, prompt) => void generate(rect, { prompt })}
+          onGenerate={(rect, prompt) => void generatePromptVariants(rect, prompt, inputRef.current.n)}
           onGeneratePrompts={handleGenerateAssistantPrompts}
           onOpenAssistantConversation={(conversationId, targetBoardId) => {
             void (async () => {
@@ -6379,45 +6455,25 @@ export default function App(): React.ReactElement {
         onConfirm={confirmGenerationSubmission}
       />
 
-      <Dialog open={deleteTargetIds !== null} onOpenChange={(open) => !open && cancelDeleteImages()}>
-        <DialogContent
-          className="max-w-sm"
-          onKeyDown={(event) => {
-            // 回车即删除（无论焦点在哪个按钮）。
-            if (event.key === "Enter") {
-              event.preventDefault();
-              void confirmDeleteImages();
-            }
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>{uiText("删除图片")}</DialogTitle>
-            <DialogDescription>
-              {uiText("将从画布移除")}{deleteTargetIds && deleteTargetIds.length > 1 ? uiText(" {{ui:0}} 张图片", [deleteTargetIds.length]) : uiText("这张图片")}
-              {uiText("。图片会移入回收站，可在自动清理前恢复（评论仍会保留）。")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" disabled={trashingImages} onClick={cancelDeleteImages}>
-              {uiText("取消")}</Button>
-            <Button variant="destructive" disabled={trashingImages} onClick={() => void confirmDeleteImages()}>
-              {trashingImages ? uiText("正在移入回收站…") : uiText("移入回收站（回车）")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ImageDeleteConfirmation
+        count={deleteTargetIds?.length ?? 0}
+        busy={trashingImages}
+        onCancel={cancelDeleteImages}
+        onConfirm={() => void confirmDeleteImages()}
+      />
 
       <Dialog
         open={workflowDeleteTargetIds !== null}
         onOpenChange={(open) => !open && cancelDeleteWorkflowNodes()}
       >
-        <DialogContent className="max-w-sm">
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("删除漫剧项目？")}</DialogTitle>
             <DialogDescription>
               {workflowDeleteTargetIds && workflowDeleteTargetIds.length > 1
                 ? uiText("将删除选中的 {{ui:0}} 个漫剧项目入口，并把对应子画板移入回收站。", [workflowDeleteTargetIds.length])
                 : uiText("将删除这个漫剧项目入口，并把对应子画板移入回收站。")}
-              {uiText("可使用撤销恢复，之后也可重做删除。")}</DialogDescription>
+              {uiText("可撤销此操作。")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={cancelDeleteWorkflowNodes}>

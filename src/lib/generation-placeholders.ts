@@ -4,11 +4,11 @@ import {
   type GeneratedImage
 } from "@/components/canvas/image-node-model";
 import {
+  GENERATION_NODE_HEIGHT,
   layoutGenerationOutputColumn
 } from "@shared/generation-output-layout";
 
 const GENERATION_NODE_DEFAULT_WIDTH = 340;
-const GENERATION_NODE_DEFAULT_HEIGHT = 320;
 
 interface GenerationOutputAnchor {
   x: number;
@@ -38,7 +38,7 @@ export function centerGenerationOutputs(
       x: anchor.x,
       y: anchor.y,
       width: anchor.width ?? GENERATION_NODE_DEFAULT_WIDTH,
-      height: anchor.height ?? GENERATION_NODE_DEFAULT_HEIGHT
+      height: anchor.height ?? GENERATION_NODE_HEIGHT
     },
     outputs.map((image) => {
       const width = layouts[image.id]?.width ?? image.placementWidth ?? IMAGE_NODE_WIDTH;

@@ -40,6 +40,7 @@ export interface CanvasConnectionEdgeData extends Record<string, unknown> {
   resolvedRoute?: ResolvedConnectionRoute;
   obstacles?: ConnectionObstacle[];
   toolbarOwner?: boolean;
+  previewOnly?: boolean;
 }
 
 export interface CanvasConnectionEdgeDraft {

@@ -4,6 +4,7 @@ import type { Edge, Node } from "@xyflow/react";
 import {
   buildConnectionRouteDescriptors,
   migrateLegacyConnectionEdges,
+  previewPendingConnections,
   projectConnectionEdges
 } from "@/components/canvas/connection-route-projection";
 import type { ConnectionRouteDescriptor } from "@/components/canvas/ConnectionController";
@@ -100,6 +101,20 @@ describe("connection route projection", () => {
 
     expect(moved[0].signature).not.toBe(initial[0].signature);
     expect(moved[1].signature).toBe(initial[1].signature);
+  });
+
+  it.each(["left", "top"])("同侧参考线按来源位置排列，忽略相反的编号顺序（%s）", (side) => {
+    const first = edge("z", "first");
+    const last = edge("a", "last");
+    for (const item of [first, last]) {
+      item.targetHandle = `target-${side}`;
+      item.data = { ...item.data, kind: "reference", targetAnchor: { side, ratio: 0.5, mode: "auto" } };
+    }
+    const sources = [node("first", 0, 0), node("last", 350, 350), node("target", 720, 720)];
+    const result = descriptors(sources, [last, first]);
+    const axis = side === "left" ? "y" : "x";
+    const targets = new Map(result.map(item => [item.edge.id, item.target[axis]]));
+    expect(targets.get("z")!).toBeLessThan(targets.get("a")!);
   });
 
   it("fans automatic reference targets out deterministically without persisting anchors", () => {
@@ -414,4 +429,19 @@ describe("connection route projection", () => {
     expect(unchanged[0]).toBe(initial[0]);
     expect(legacy.data).not.toHaveProperty("labelAnchor");
   });
+});
+
+it("关闭手动连线时只显示生成中的只读结果线", () => {
+  const output = { ...edge("output"), sourceHandle: "system-output", targetHandle: "system-input" };
+  const reference = { ...edge("reference"), data: { kind: "reference" } };
+  const video = { ...edge("video", "source", "clip"), data: { label: "生成结果" } };
+  const edges = [output, reference, video];
+  const preview = previewPendingConnections(edges, [
+    { ...node("target", 500), data: { image: { pending: true } } },
+    { ...node("clip", 800), type: "videoNode", data: { video: { status: "queued" } } }
+  ]);
+  expect(preview.map(item => item.hidden)).toEqual([false, true, false]);
+  expect(preview[0]).toMatchObject({ selectable: false, reconnectable: false, focusable: false, data: { previewOnly: true } });
+  expect(previewPendingConnections(edges, [node("target", 500)]).every(item => item.hidden)).toBe(true);
+  expect(output.data).not.toHaveProperty("previewOnly");
 });

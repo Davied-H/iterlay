@@ -25,6 +25,7 @@ import { resolveImageToolbarSide } from "./image-toolbar-position";
 import { useDelayedConnectionPoints } from "./use-delayed-connection-points";
 import type { ConnectionTargetPresentation } from "./connection-target-presentation";
 import {
+  BUSY_VIDEO_STATUSES,
   VIDEO_NODE_MIN_WIDTH,
   VIDEO_NODE_WIDTH,
   formatVideoDuration,
@@ -65,7 +66,6 @@ export interface VideoNodeData extends ConnectionTargetPresentation {
 
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left] as const;
 const SIDE_LABELS: Record<CanvasNodeSide, string> = { top: "上", right: "右", bottom: "下", left: "左" };
-const BUSY_STATUSES: ReadonlySet<VideoNodeStatus> = new Set(["submitting", "queued", "generating", "post_processing", "recovering"]);
 
 export function isVideoControlPointer(clientY: number, rect: Pick<DOMRect, "top" | "bottom" | "height">): boolean {
   const controlHeight = Math.min(52, rect.height * 0.28);
@@ -113,7 +113,7 @@ function VideoNodeComponent({ id, data, selected, dragging, width, height }: Nod
   const connectionPoints = useDelayedConnectionPoints();
   const hoverLeaveTimerRef = useRef<number | null>(null);
   const status = video.status ?? (video.dataUrl || video.path ? "completed" : "draft");
-  const busy = BUSY_STATUSES.has(status);
+  const busy = BUSY_VIDEO_STATUSES.has(status);
   const playableSource = video.dataUrl || video.path;
   const poster = video.posterDataUrl || video.posterPath;
   const [decodedMetadata, setDecodedMetadata] = useState<{ source: string; width: number; height: number } | null>(null);
@@ -417,7 +417,7 @@ function IconButton({ label, disabled, onClick, children }: { label: string; dis
 }
 
 function VideoStatusIcon({ status, large = false }: { status: VideoNodeStatus; large?: boolean }): React.ReactElement {
-  const className = cn(large ? "h-6 w-6" : "h-3 w-3", BUSY_STATUSES.has(status) && status !== "queued" && "animate-spin motion-reduce:animate-none");
+  const className = cn(large ? "h-6 w-6" : "h-3 w-3", BUSY_VIDEO_STATUSES.has(status) && status !== "queued" && "animate-spin motion-reduce:animate-none");
   if (status === "queued") return <Clock3 aria-hidden className={className} />;
   if (status === "failed") return <CircleAlert aria-hidden className={className} />;
   if (status === "completed") return <Check aria-hidden className={className} />;

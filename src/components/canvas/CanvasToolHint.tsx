@@ -2,13 +2,14 @@ import { useState, type ReactElement } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { useUiText } from "@/i18n";
 
-export type CanvasToolHintKind = "canvas" | "note" | "link" | "select" | "pan" | "image" | "video" | "text" | "fit" | "more";
+export type CanvasToolHintKind = "canvas" | "note" | "link" | "select" | "pan" | "connect" | "image" | "video" | "text" | "fit" | "more";
 export const CANVAS_TOOL_HINTS = {
   note: { title: "添加便签", description: "记录说明、想法与待确认事项。", shortcut: "Shift N", aria: "Shift+N" },
   link: { title: "添加链接卡片", description: "保存参考网址、标题和说明，随时打开查看。", shortcut: "Shift L", aria: "Shift+L" },
   canvas: { title: "添加 Canvas", description: "编写 HTML、React 或 Vue，运行交互预览。", shortcut: "Shift C", aria: "Shift+C" },
   select: { title: "选择", description: "选择、移动画布中的内容，拖拽框选多个节点。", shortcut: "V", aria: "V" },
   pan: { title: "平移", description: "拖动画布浏览内容，也可按住空格临时平移。", shortcut: "H", aria: "H" },
+  connect: { title: "连接线", description: "开启后显示连线，拖动连接点即可连接卡片。", shortcut: "", aria: undefined },
   image: { title: "生成图片", description: "添加图片生成卡，输入描述并连接参考图。", shortcut: "Shift I", aria: "Shift+I" },
   video: { title: "生成视频", description: "添加视频生成卡，从文字或图片开始创作。", shortcut: "Shift V", aria: "Shift+V" },
   text: { title: "添加文本", description: "记录想法、编写提示词，并连接到生成卡。", shortcut: "Shift T", aria: "Shift+T" },
@@ -43,6 +44,12 @@ function ToolIllustration({ kind }: { kind: CanvasToolHintKind }): ReactElement 
       <path d="m68 60-10 10 10 10m34-20 10 10-10 10m-16-25-8 30" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
       <rect x="138" y="51" width="47" height="20" rx="3" className="canvas-tool-hint__landscape" />
       <path d="M140 83h42m-42 10h29" stroke="currentColor" opacity=".3" strokeWidth="3" strokeLinecap="round" />
+    </> : kind === "connect" ? <>
+      <rect x="32" y="26" width="58" height="44" rx="6" className="canvas-tool-hint__paper" />
+      <rect x="150" y="58" width="58" height="44" rx="6" className="canvas-tool-hint__paper" />
+      <path d="M90 48C130 48 110 80 150 80" stroke="currentColor" strokeWidth="2" />
+      <circle cx="90" cy="48" r="4" fill="currentColor" />
+      <circle cx="150" cy="80" r="4" fill="currentColor" />
     </> : kind === "more" ? <>
       {[58, 101, 144].map((x, i) => <g key={x}><rect x={x} y={37 + i * 5} width="38" height="42" rx="6" className="canvas-tool-hint__paper" /><path d={`M${x + 12} ${58 + i * 5}h14m-7-7v14`} stroke="currentColor" strokeWidth="2" /></g>)}
     </> : <>

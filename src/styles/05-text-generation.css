@@ -87,26 +87,59 @@
   line-height: 1;
 }
 
+/* 图片生成卡的标题和底栏固定，剩余空间全部留给提示词。 */
 .canvas-workflow-node--generation {
-  border-radius: 10px;
-  box-shadow: 0 4px 8px hsl(220 18% 18% / 0.15);
+  border: 1px solid hsl(var(--foreground) / .08);
+  border-radius: 18px;
+  box-shadow: 0 2px 4px rgb(0 0 0 / .04), 0 8px 24px -8px rgb(0 0 0 / .14);
+}
+
+.canvas-workflow-node--generation[data-selected="true"] {
+  border-color: hsl(var(--focus-accent) / .65);
+  box-shadow: 0 0 0 2px hsl(var(--focus-accent) / .12);
 }
 
 .canvas-workflow-node--generation .canvas-workflow-node__header {
-  padding: 0 12px;
-  border-bottom: 1px solid hsl(var(--border));
-  border-radius: 9px 9px 0 0;
+  height: 38px;
+  flex-basis: 38px;
+  padding: 0 11px 0 13px;
+  gap: 7px;
+  background: transparent;
 }
 
 .canvas-workflow-node--generation .canvas-workflow-node__icon {
-  width: 30px;
-  height: 30px;
-  flex-basis: 30px;
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+  background: transparent;
+  color: hsl(var(--foreground));
 }
 
 .canvas-workflow-node--generation .canvas-workflow-node__title {
   font-size: 13px;
+  font-weight: 600;
 }
+
+.canvas-workflow-node--generation .canvas-generation-status {
+  min-width: 0;
+  height: 20px;
+  border-radius: 999px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.canvas-generation-adopt {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 7px;
+  padding: 4px 6px;
+  color: hsl(var(--canvas-ai-accent));
+  font-size: 11px;
+  white-space: nowrap;
+}
+.canvas-generation-adopt:hover { background: hsl(var(--canvas-ai-muted)); }
+.canvas-generation-adopt:focus-visible { outline: 2px solid hsl(var(--focus-accent)); }
 
 .canvas-generation-body {
   display: flex;
@@ -120,19 +153,19 @@
   min-height: 0;
   flex: 1;
   flex-direction: column;
-  margin: 12px 12px 0;
+  margin: 0 9px;
   overflow: hidden;
-  border: 1px solid hsl(var(--input));
-  border-radius: 8px;
-  background: hsl(var(--muted) / 0.56);
+  border: 1px solid hsl(var(--foreground) / .06);
+  border-radius: 12px;
+  background: hsl(var(--muted) / .58);
   transition:
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
 
 .canvas-generation-composer:focus-within {
-  border-color: hsl(var(--focus-accent));
-  box-shadow: 0 0 0 2px hsl(var(--focus-accent) / 0.18);
+  border-color: hsl(var(--canvas-ai-accent) / .55);
+  box-shadow: 0 0 0 2px hsl(var(--canvas-ai-accent) / .1);
 }
 
 .canvas-generation-reference {
@@ -204,6 +237,10 @@
 }
 
 .canvas-generation-reference > p {
+  max-height: 120px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
   display: none;
   margin: 0;
   padding: 0 27px 8px;
@@ -226,17 +263,18 @@
 
 .canvas-generation-prompt {
   width: 100%;
-  min-height: 58px;
+  min-height: 0;
   flex: 1;
-  padding: 10px 11px;
+  padding: 10px 11px 4px;
   resize: none;
   border: 0;
   outline: none;
   background: transparent;
   color: hsl(var(--foreground));
   font-family: inherit;
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
   overflow-y: auto;
   scrollbar-gutter: stable;
 }
@@ -244,7 +282,7 @@
 .canvas-generation-prompt-shell {
   position: relative;
   display: flex;
-  min-height: 82px;
+  min-height: 126px;
   flex: 1;
   flex-direction: column;
 }
@@ -253,10 +291,10 @@
   position: absolute;
   z-index: 34;
   right: 50%;
-  bottom: 4px;
+  bottom: 0;
   display: flex;
-  width: 64px;
-  height: 24px;
+  width: 60px;
+  height: 12px;
   touch-action: none;
   align-items: center;
   justify-content: center;
@@ -265,14 +303,14 @@
   outline: none;
   background: transparent;
   cursor: ns-resize;
-  opacity: 0.68;
+  opacity: 0;
   transform: translateX(50%);
   transition: opacity 140ms ease;
 }
 
 .canvas-generation-prompt-resize-handle > span {
-  width: 36px;
-  height: 5px;
+  width: 26px;
+  height: 3px;
   border-radius: 999px;
   background: hsl(var(--muted-foreground) / 0.48);
   box-shadow: 0 1px 2px hsl(220 14% 12% / 0.12);
@@ -306,46 +344,35 @@
 
 .canvas-generation-prompt-meta {
   display: flex;
-  min-height: 32px;
-  flex: 0 0 32px;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 10px;
-  color: hsl(var(--muted-foreground) / 0.72);
-  font-size: 9px;
+  gap: 6px;
+  padding: 2px 10px 12px;
+  color: hsl(var(--muted-foreground));
+  font-size: 10px;
+  line-height: 14px;
   font-variant-numeric: tabular-nums;
 }
 
-.canvas-generation-shortcut {
-  color: inherit;
-  font-weight: 500;
-  transition: color 140ms ease, font-weight 140ms ease;
-}
-
-.canvas-generation-shortcut--active {
-  color: hsl(var(--canvas-ai-accent));
-  font-weight: 650;
+.canvas-generation-length {
+  flex: none;
+  margin-left: auto;
+  color: hsl(var(--muted-foreground) / .82);
 }
 
 .canvas-generation-image-tray {
   display: flex;
-  min-height: 57px;
-  flex: 0 0 57px;
+  min-width: 0;
   align-items: center;
-  gap: 6px;
-  padding: 8px;
-  overflow-x: auto;
-  border-top: 1px solid hsl(var(--border));
+  gap: 5px;
 }
 
 .canvas-generation-thumb {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  flex: 0 0 40px;
+  width: 32px;
+  height: 32px;
+  flex: none;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 8px;
   background: hsl(var(--muted));
 }
 
@@ -364,156 +391,86 @@
   transform: scale(1.08);
 }
 
-.canvas-generation-thumb small {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  padding: 2px 4px;
-  border-radius: 3px;
-  background: hsl(0 0% 8% / 0.72);
-  color: white;
-  font-size: 7px;
-  font-weight: 650;
-  line-height: 1;
-}
-
 .canvas-generation-reference-count {
-  margin-left: 2px;
-  color: hsl(var(--muted-foreground) / 0.72);
-  font-size: 9px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.canvas-generation-settings {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
+.canvas-generation-error {
+  flex: none;
+  margin: 6px 12px 0;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.canvas-generation-setting {
-  width: 62px;
+.canvas-generation-footer {
+  display: flex;
+  flex: 0 0 48px;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 9px 10px;
+}
+
+.canvas-generation-setting,
+.canvas-generation-settings-trigger {
   height: 30px;
   min-width: 0;
   padding: 0 8px;
-  overflow: hidden;
   border: 0;
-  border-radius: 6px;
+  border-radius: 9px;
   outline: none;
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
+  background: hsl(var(--muted) / .7);
+  color: hsl(var(--foreground) / .8);
+  line-height: 1.3;
   font-family: inherit;
-  font-size: 10px;
-  font-weight: 550;
-  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
 }
 
-.canvas-generation-setting--model {
+.canvas-generation-setting {
   flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .canvas-generation-settings-trigger {
   display: flex;
-  width: 168px;
-  height: 30px;
-  min-width: 0;
-  flex: 0 0 168px;
   align-items: center;
-  gap: 6px;
-  padding: 0 7px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 6px;
-  outline: none;
-  background: hsl(var(--muted));
-  color: hsl(var(--muted-foreground));
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 550;
-  white-space: nowrap;
-  transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    box-shadow 160ms ease;
+  gap: 4px;
+  flex: 0 1 auto;
+  max-width: 132px;
 }
 
-.canvas-generation-settings-trigger > svg {
-  width: 13px;
-  height: 13px;
-  flex: 0 0 auto;
-}
+.canvas-generation-settings-trigger > svg { width: 13px; height: 13px; flex: none; }
+.canvas-generation-settings-trigger__size { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.canvas-generation-settings-trigger__chevron { margin-left: 2px; opacity: .7; }
+.canvas-generation-settings-trigger:disabled { cursor: not-allowed; opacity: .55; }
 
-.canvas-generation-settings-trigger__divider {
-  width: 1px;
-  height: 12px;
-  flex: 0 0 auto;
-  background: hsl(var(--border));
-}
-
-.canvas-generation-settings-trigger__size {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.canvas-generation-settings-trigger__chevron {
-  width: 11px !important;
-  height: 11px !important;
-  opacity: 0.7;
-}
-
-.canvas-generation-settings-trigger:hover:not(:disabled),
-.canvas-generation-settings-trigger[aria-expanded="true"] {
+.canvas-generation-footer :is(.canvas-generation-setting, .canvas-generation-settings-trigger):enabled:is(:hover, [aria-expanded="true"]) {
   background: hsl(var(--accent));
   color: hsl(var(--foreground));
 }
 
+.canvas-generation-setting:focus,
 .canvas-generation-settings-trigger:focus-visible {
   box-shadow: inset 0 0 0 1px hsl(var(--focus-accent));
   color: hsl(var(--foreground));
 }
 
-.canvas-generation-settings-trigger:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.canvas-generation-setting:hover:not(:disabled) {
-  background: hsl(var(--accent));
-  color: hsl(var(--foreground));
-}
-
-.canvas-generation-setting:focus {
-  box-shadow: inset 0 0 0 1px hsl(var(--focus-accent));
-  color: hsl(var(--foreground));
-}
-
-.canvas-generation-footer {
-  display: flex;
-  height: 56px;
-  flex: 0 0 56px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-top: 1px solid hsl(var(--border));
-  border-radius: 0 0 9px 9px;
-  background: hsl(var(--muted) / 0.56);
-}
-
-.canvas-generation-summary {
-  min-width: 0;
-  overflow: hidden;
-  color: hsl(var(--muted-foreground));
-  font-size: 9px;
-  text-overflow: ellipsis;
+.canvas-generation-footer .canvas-generation-run {
+  flex: none;
+  height: 30px;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
@@ -601,7 +558,6 @@
   inset: 0;
   display: grid;
   place-items: center;
-  border: 0;
   border-radius: 50%;
   border: 1px solid hsl(var(--border));
   background: hsl(var(--background));

@@ -45,6 +45,31 @@ export class Sub2ApiImageProvider {
     if (input.outputFormat === "svg" && imageOutputCapabilities(config, input.model || config.model).svgMode === "author") {
       return this.generateWithSvgAuthor(input, config, apiKey);
     }
+    // Images API 的部分中转只返回一张图，即使请求体带了 n。逐张提交可以保证
+    // 画布收到独立图片节点，避免把多张请求压成一张或让占位节点数量与结果不一致。
+    if (input.n > 1 && !usesResponsesApi(config)) {
+      const count = Math.max(1, Math.trunc(input.n));
+      const attempts = await mapWithConcurrency(
+        Array.from({ length: count }, (_, index) => index),
+        2,
+        () => this.generate({ ...input, n: 1 }, config, apiKey)
+      );
+      const images: GenerationResult["images"] = [];
+      const failures: unknown[] = [];
+      for (const attempt of attempts) {
+        if (attempt.status === "fulfilled") images.push(...attempt.value.images);
+        else failures.push(attempt.reason);
+      }
+      if (images.length === 0) throw failures[0] ?? new ProviderError("EMPTY_RESPONSE", "Provider 未返回图片。");
+      const delivered = images.slice(0, count);
+      return {
+        images: delivered,
+        warnings: [
+          ...(failures.length > 0 ? [`请求 ${count} 张，其中 ${failures.length} 张生成失败：${describeFailure(failures[0])}`] : []),
+          ...(delivered.length < count ? [`请求 ${count} 张，Provider 实际返回 ${delivered.length} 张。`] : [])
+        ]
+      };
+    }
     if (input.referenceImages.length > 0) {
       if (!config.supportsReferenceImages) {
         throw new ProviderError("REFERENCE_UNSUPPORTED", "当前 Provider 未声明支持参考图。");

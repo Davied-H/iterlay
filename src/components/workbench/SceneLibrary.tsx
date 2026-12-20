@@ -563,7 +563,7 @@ export function SceneLibraryPage({
       ) : null}
 
       <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && !deleting && setDeleteTarget(null)}>
-        <DialogContent>
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("删除“")}{deleteTarget?.name}”？</DialogTitle>
             <DialogDescription>{uiText("历史生成图片不会被删除，但这个自定义模板无法恢复。")}</DialogDescription>

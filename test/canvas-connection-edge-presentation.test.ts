@@ -6,6 +6,7 @@ import {
   connectionEdgeStoreSlicesEqual,
   connectionEdgeViewportMode,
   connectionMarkerSize,
+  connectionLabelScale,
   connectionRouteMatchesAnchors,
   connectionRoutesShareTopology,
   isGenerationResultConnection,
@@ -15,7 +16,7 @@ import {
 } from "@/components/canvas/CanvasConnectionEdge";
 import type { ReactFlowState } from "@xyflow/react";
 import {
-  CONNECTION_ENDPOINT_GAP_PX,
+  CONNECTION_CARD_GAP_PX,
   insetConnectionRoute,
   offsetConnectionEndpoint,
   resolveConnectionRoutePoints
@@ -25,6 +26,12 @@ import { screenPxToFlow } from "@/components/canvas/canvas-coordinates";
 const routing = { mode: "auto", kind: "orthogonal", waypoints: [] } as const;
 
 describe("connection edge route presentation", () => {
+  it("让连接标签跟随画布缩放，并限制极端大小", () => {
+    expect(connectionLabelScale(0.2)).toBe(0.35);
+    expect(connectionLabelScale(0.75)).toBe(0.75);
+    expect(connectionLabelScale(2)).toBe(1.5);
+  });
+
   it("prioritizes the centered anchor while an endpoint is dragged", () => {
     const input = { base: 100, size: 200, gridSize: 8, centerSnapDistance: 10, bypassSnap: false };
 
@@ -63,20 +70,20 @@ describe("connection edge route presentation", () => {
     ]);
   });
 
-  it("derives a fixed screen-space card gap without moving resolved anchors", () => {
+  it.each([0.5, 1, 2])("缩放到 %s 倍时箭头距卡片仍为 5 像素，原锚点不变", (zoom) => {
     const route = resolveConnectionRoutePoints([
       { x: 0, y: 20 },
       { x: 40, y: 20 },
       { x: 40, y: 80 },
       { x: 100, y: 80 }
     ], routing);
-    const inset = screenPxToFlow(CONNECTION_ENDPOINT_GAP_PX, 0.5);
+    const inset = screenPxToFlow(CONNECTION_CARD_GAP_PX, zoom);
     const visible = insetConnectionRoute(route, inset, inset);
 
     expect(route.points[0]).toMatchObject({ x: 0, y: 20 });
     expect(route.points.at(-1)).toMatchObject({ x: 100, y: 80 });
-    expect(visible.points[0]).toMatchObject({ x: 20, y: 20 });
-    expect(visible.points.at(-1)).toMatchObject({ x: 80, y: 80 });
+    expect(visible.points[0].x * zoom).toBeCloseTo(5);
+    expect((100 - visible.points.at(-1)!.x) * zoom).toBeCloseTo(5);
   });
 
   it("offsets snapped preview endpoints away from each node side", () => {
@@ -87,7 +94,7 @@ describe("connection edge route presentation", () => {
   });
 
   it("clamps adjustable arrow sizes to the supported range", () => {
-    expect(connectionMarkerSize(undefined)).toBe(10);
+    expect(connectionMarkerSize(undefined)).toBe(8);
     expect(connectionMarkerSize(4)).toBe(6);
     expect(connectionMarkerSize(14)).toBe(14);
     expect(connectionMarkerSize(24)).toBe(20);

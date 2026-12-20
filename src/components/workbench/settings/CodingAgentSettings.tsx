@@ -1,3 +1,4 @@
+import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import { useEffect, useState } from "react";
 import { Check, CheckCircle2, ChevronDown, CodeXml, Copy, Download, Loader2, RefreshCw, Terminal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function CodingAgentSettings({ disabled, providerReady, onOpenModels, onI
   onOpenBoards?: () => void;
 }): React.ReactElement {
   const uiText = useUiText();
+  const { confirmAction, confirmationDialog } = useConfirmAction();
   const locale = useUiLocale();
   const [status, setStatus] = useState<CodingAgentIntegrationStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -125,6 +127,7 @@ export function CodingAgentSettings({ disabled, providerReady, onOpenModels, onI
   }
 
   return <div className="coding-agent-settings" data-testid="coding-agent-settings">
+    {confirmationDialog}
     <SettingsPageHeader title="Coding Agent" description={uiText("让编程工具使用 Iterlay 的画板和生图能力。")}
       actions={<Button variant="ghost" size="sm" disabled={locked} onClick={() => void refresh()}>
         {busy === "refresh" ? <Loader2 className="animate-spin" /> : <RefreshCw />}{uiText("重新检测")}
@@ -193,7 +196,12 @@ export function CodingAgentSettings({ disabled, providerReady, onOpenModels, onI
           {status?.clients.map(agent => <div className="coding-agent-maintenance" key={agent.id}><strong>{CODING_AGENT_NAMES[agent.id]}</strong><code>{agent.skillPath}</code><div className="coding-agent-detail-actions">
             <Button size="sm" variant="outline" disabled={locked} onClick={() => void perform(`maintenance:${agent.id}`, () => getImageWorkbenchApi().installAgentSkill(agent.id))}>{uiText("重新安装说明")}</Button>
             {agent.skillInstalled && agent.skillManaged ? <Button size="sm" variant="ghost" disabled={locked} onClick={() => {
-              if (window.confirm(uiText("移除此 Agent 的 Iterlay Skill？之后不会再自动安装，可随时重新安装。"))) void perform(`remove:${agent.id}`, () => getImageWorkbenchApi().removeAgentSkill(agent.id));
+              confirmAction({
+                title: uiText("移除配置"),
+                description: uiText("移除 {{ui:0}} 的 Iterlay Skill 后，将停止自动安装。可随时重新安装。", [CODING_AGENT_NAMES[agent.id]]),
+                action: uiText("移除配置"), destructive: true,
+                onConfirm: () => void perform(`remove:${agent.id}`, () => getImageWorkbenchApi().removeAgentSkill(agent.id))
+              });
             }}><Trash2 />{uiText("移除配置")}</Button> : null}
           </div>{feedbackFor(`maintenance:${agent.id}`)}{feedbackFor(`remove:${agent.id}`)}</div>)}
         </div>

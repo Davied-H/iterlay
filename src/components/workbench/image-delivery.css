@@ -8,7 +8,7 @@
 .image-delivery-final-row > span { min-width: 0; overflow-wrap: anywhere; }
 .image-delivery-final-row small { display: block; color: hsl(var(--muted-foreground)); margin-top: 2px; }
 .image-delivery-final-row select { max-width: 60%; }
-.image-delivery-dialog select { height: 36px; border: 1px solid hsl(var(--input)); background: hsl(var(--background)); border-radius: 6px; padding: 0 10px; color: hsl(var(--foreground)); font-size: 12px; min-width: 0; }
+.image-delivery-dialog select { height: 30px; border: 1px solid hsl(var(--input)); background: hsl(var(--background)); border-radius: 6px; padding: 0 10px; color: hsl(var(--foreground)); font-size: 12px; min-width: 0; }
 .image-delivery-dialog select:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
 .image-delivery-recipes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .image-delivery-recipes > button { border: 1px solid hsl(var(--border)); border-radius: 6px; padding: 6px 10px; font-size: 12px; }

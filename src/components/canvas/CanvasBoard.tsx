@@ -1,5 +1,6 @@
+import { CanvasPlacement, type CanvasPlacementType } from "./CanvasPlacement";
 import { readCanvasCodeFile } from "../code-canvas/import-file";
-import { Code2, StickyNote, Link2 } from "lucide-react";
+import { Code2, StickyNote, Link2, GitBranch } from "lucide-react";
 import { CanvasToolHint, CanvasToolHintProvider, CANVAS_TOOL_HINTS } from "./CanvasToolHint";
 import { translateSourceText } from "@/i18n/ui-text";
 import { useUiText } from "@/i18n";
@@ -58,6 +59,7 @@ import {
 import { edgeFromConnection } from "./ConnectionController";
 import { nodeImage, nodeRenderedHeight, nodeRenderedWidth } from "./NodeRegistry";
 import { CanvasContextMenu, CanvasNodeCreateMenu, CanvasZoomToolbar } from "./CanvasInteractionOverlays";
+import { previewPendingConnections } from "./connection-route-projection";
 import { useCanvasConnectionPresentation } from "./use-canvas-connection-presentation";
 import { useCanvasConnectionMutations } from "./use-canvas-connection-mutations";
 import { useFreeConnectionGesture } from "./use-free-connection-gesture";
@@ -239,6 +241,14 @@ export {
 const EMPTY_CONNECTIONS: BoardConnection[] = [];
 const EMPTY_ASSET_COMMENTS: AssetComment[] = [];
 const DOUBLE_CLICK_FOCUS_ZOOM = 1.6;
+const CANVAS_PLACEMENT_LABELS: Record<CanvasPlacementType, string> = {
+  canvas: "Canvas",
+  text: "文本",
+  note: "便签",
+  link: "链接卡片",
+  generation: "图片生成",
+  "video-generation": "视频生成"
+};
 
 interface MiddleMouseEvent {
   button: number;
@@ -295,6 +305,7 @@ interface CanvasBoardProps {
       resolution?: string;
       generateAudio?: boolean;
       focusOnCreate?: boolean;
+      exactPosition?: boolean;
     }
   ) => string | void;
   onUpdateWorkflowNode?: (
@@ -574,7 +585,39 @@ export function CanvasBoard({
   const wheelInteraction = useMemo(() => resolveCanvasWheelInteraction(), []);
   const reduceMotion = Boolean(useReducedMotion());
   const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const [connectionsEnabled, setConnectionsEnabled] = useState(false);
   const [canvasToolMode, setCanvasToolMode] = useState<CanvasToolMode>("select");
+  const [placement, setPendingPlacement] = useState<{ type: CanvasPlacementType; pointer?: CanvasDropPoint } | null>(null);
+  const pendingPlacement = placement?.type;
+  useEffect(() => {
+    if (!pendingPlacement) return;
+    if (commentMode || !showCanvasTools) {
+      setPendingPlacement(null);
+      return;
+    }
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setPendingPlacement(null);
+      }
+    };
+    window.addEventListener("keydown", cancel, true);
+    return () => window.removeEventListener("keydown", cancel, true);
+  }, [pendingPlacement, commentMode, showCanvasTools]);
+  const setToolModeWithToast = useCallback((mode: CanvasToolMode): void => {
+    setPendingPlacement(null);
+    setCanvasToolMode(mode);
+    setConnectionsEnabled(false);
+    toast.info(mode === "pan" ? "已切换到平移模式" : "已切换到选择模式");
+  }, []);
+  const beginNodePlacement = useCallback((type: CanvasPlacementType, event: React.MouseEvent): void => {
+    if (commentMode) return;
+    setCanvasToolMode("select");
+    setConnectionsEnabled(false);
+    setPendingPlacement({ type, pointer: event.detail ? { x: event.clientX, y: event.clientY } : undefined });
+    toast.info(`请选择画布位置放置${CANVAS_PLACEMENT_LABELS[type]}`);
+  }, [commentMode]);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       const root = canvasContainerRef.current;
@@ -583,11 +626,11 @@ export function CanvasBoard({
         target?.closest("input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=dialog],[role=menu],[data-radix-popper-content-wrapper]") ||
         (!root.matches(":hover") && !root.contains(document.activeElement))) return;
       const mode = canvasToolShortcut(event);
-      if (mode) { event.preventDefault(); setCanvasToolMode(mode); }
+      if (mode) { event.preventDefault(); setToolModeWithToast(mode); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commentMode]);
+  }, [commentMode, setToolModeWithToast]);
   const getCanvasBounds = useCallback(
     (): DOMRect | null => canvasContainerRef.current?.getBoundingClientRect() ?? null,
     []
@@ -788,13 +831,23 @@ export function CanvasBoard({
     scheduleCanvasReport
   });
 
+  const displayEdges = useMemo(
+    () => connectionsEnabled ? renderedEdges : previewPendingConnections(renderedEdges, nodes),
+    [connectionsEnabled, renderedEdges, nodes]
+  );
+  useEffect(() => {
+    if (!connectionsEnabled && edges.some((edge) => edge.selected)) {
+      updateSelectionEdges((current) => current.map((edge) => edge.selected ? { ...edge, selected: false } : edge));
+    }
+  }, [connectionsEnabled, edges, updateSelectionEdges]);
+
   const relationshipController = useCanvasRelationshipController({
     containerRef: canvasContainerRef,
     getNodes: getCanvasNodes,
     getEdges: getCanvasEdges,
     updateEdges: updateSelectionEdges,
     screenToFlowPosition,
-    commentMode: Boolean(commentMode),
+    commentMode: Boolean(commentMode) || !connectionsEnabled || canvasToolMode === "pan",
     hoverHighlightEnabled: relationshipHoverHighlight
   });
 
@@ -943,11 +996,11 @@ export function CanvasBoard({
     connect: connectionMutations.connect,
     openNodeCreateMenu: menuController.openNodeCreateMenu
   });
-  const onFreeConnectionHandlePointerDown = freeConnectionGesture.onHandlePointerDown;
-  const handleConnectionHandlePointerDown = useCallback<typeof onFreeConnectionHandlePointerDown>((...args) => {
-    if (canvasToolMode === "pan" || commentMode) return;
-    onFreeConnectionHandlePointerDown(...args);
-  }, [canvasToolMode, commentMode, onFreeConnectionHandlePointerDown]);
+  const canConnect = connectionsEnabled && canvasToolMode === "select" && !commentMode;
+  const cancelConnection = freeConnectionGesture.cancel;
+  useEffect(() => {
+    if (!canConnect) cancelConnection();
+  }, [canConnect, cancelConnection]);
   const connectionTargetPresentations = freeConnectionGesture.presentation;
 
   const handleDuplicateImage = useCallback((image: GeneratedImage): void => {
@@ -1021,7 +1074,7 @@ export function CanvasBoard({
       onDeleteComment
     },
     connection: {
-      onConnectionHandlePointerDown: handleConnectionHandlePointerDown
+      onConnectionHandlePointerDown: canConnect ? freeConnectionGesture.onHandlePointerDown : undefined
     },
     layout: {
       onResizeStart: handleNodeResizeStart,
@@ -1744,6 +1797,7 @@ export function CanvasBoard({
       className={cn(
         "relative h-full w-full",
         canvasToolMode === "pan" && !commentMode && "canvas-mode-pan",
+        !canConnect && "canvas-connections-disabled",
         commentMode && "comment-mode"
       )}
       {...dropController.rootHandlers}
@@ -1754,18 +1808,33 @@ export function CanvasBoard({
     >
       <CanvasToolHintProvider delayDuration={400} skipDelayDuration={100}>
       <div hidden={!showCanvasTools} className="canvas-mode-toolbar" data-canvas-create-toolbar="" role="toolbar" aria-label={uiText("画布工具")}>
-        <CanvasToolHint kind="select"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.select.aria} aria-label={uiText("选择 (V)")} aria-pressed={canvasToolMode === "select"} disabled={Boolean(commentMode)} onClick={() => setCanvasToolMode("select")}><MousePointer2 /></button></CanvasToolHint>
-        <CanvasToolHint kind="pan"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.pan.aria} aria-label={uiText("平移 (H)")} aria-pressed={canvasToolMode === "pan"} disabled={Boolean(commentMode)} onClick={() => setCanvasToolMode("pan")}><Hand /></button></CanvasToolHint>
+        <CanvasToolHint kind="select"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.select.aria} aria-label={uiText("选择 (V)")} aria-pressed={!pendingPlacement && canvasToolMode === "select"} disabled={Boolean(commentMode)} onClick={() => setToolModeWithToast("select")}><MousePointer2 /></button></CanvasToolHint>
+        <CanvasToolHint kind="pan"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.pan.aria} aria-label={uiText("平移 (H)")} aria-pressed={canvasToolMode === "pan"} disabled={Boolean(commentMode)} onClick={() => setToolModeWithToast("pan")}><Hand /></button></CanvasToolHint>
+        <CanvasToolHint kind="connect">
+          <button
+            type="button"
+            aria-label={uiText("连接线")}
+            aria-pressed={connectionsEnabled}
+            disabled={Boolean(commentMode)}
+            onClick={() => {
+              if (!connectionsEnabled) setToolModeWithToast("select");
+              else toast.info("已关闭连接线模式");
+              setConnectionsEnabled(!connectionsEnabled);
+            }}
+          >
+            <GitBranch />
+          </button>
+        </CanvasToolHint>
         {!comicDramaBoard ? <span className="canvas-tool-divider" /> : null}
         {onCreateWorkflowNode && !comicDramaBoard ?
-          <CanvasToolHint kind="image"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.image.aria} aria-label={uiText("生成图片")} onClick={() => createWorkflowNode("generation")}><ImagePlus /></button></CanvasToolHint>
+          <CanvasToolHint kind="image"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.image.aria} aria-label={uiText("生成图片")} aria-pressed={pendingPlacement === "generation"} disabled={Boolean(commentMode)} onClick={event => beginNodePlacement("generation", event)}><ImagePlus /></button></CanvasToolHint>
         : null}
-        {onCreateWorkflowNode ? <CanvasToolHint kind="video"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.video.aria} aria-label={uiText("生成视频")} onClick={() => createWorkflowNode("video-generation")}><Video /></button></CanvasToolHint> : null}
+        {onCreateWorkflowNode ? <CanvasToolHint kind="video"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.video.aria} aria-label={uiText("生成视频")} aria-pressed={pendingPlacement === "video-generation"} disabled={Boolean(commentMode)} onClick={event => beginNodePlacement("video-generation", event)}><Video /></button></CanvasToolHint> : null}
         {onCreateWorkflowNode && !comicDramaBoard ?
-          <CanvasToolHint kind="text"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.text.aria} aria-label={uiText("添加文本")} onClick={() => createWorkflowNode("text")}><Type /></button></CanvasToolHint>
+          <CanvasToolHint kind="text"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.text.aria} aria-label={uiText("添加文本")} aria-pressed={pendingPlacement === "text"} disabled={Boolean(commentMode)} onClick={event => beginNodePlacement("text", event)}><Type /></button></CanvasToolHint>
         : null}
-        {onCreateWorkflowNode && !comicDramaBoard ? <><CanvasToolHint kind="note"><button type="button" aria-label={uiText("添加便签")} onClick={() => createWorkflowNode("note")}><StickyNote /></button></CanvasToolHint><CanvasToolHint kind="link"><button type="button" aria-label={uiText("添加链接卡片")} onClick={() => createWorkflowNode("link")}><Link2 /></button></CanvasToolHint></> : null}
-        {onCreateWorkflowNode && !comicDramaBoard ? <CanvasToolHint kind="canvas"><button type="button" aria-label={uiText("添加 Canvas")} onClick={() => createWorkflowNode("canvas")}><Code2 /></button></CanvasToolHint> : null}
+        {onCreateWorkflowNode && !comicDramaBoard ? <><CanvasToolHint kind="note"><button type="button" aria-label={uiText("添加便签")} aria-pressed={pendingPlacement === "note"} disabled={Boolean(commentMode)} onClick={event => beginNodePlacement("note", event)}><StickyNote /></button></CanvasToolHint><CanvasToolHint kind="link"><button type="button" aria-label={uiText("添加链接卡片")} aria-pressed={pendingPlacement === "link"} disabled={Boolean(commentMode)} onClick={event => beginNodePlacement("link", event)}><Link2 /></button></CanvasToolHint></> : null}
+        {onCreateWorkflowNode && !comicDramaBoard ? <CanvasToolHint kind="canvas"><button type="button" aria-label={uiText("添加 Canvas")} aria-pressed={pendingPlacement === "canvas"} disabled={Boolean(commentMode)} onClick={event => beginNodePlacement("canvas", event)}><Code2 /></button></CanvasToolHint> : null}
         <CanvasToolHint kind="fit"><button type="button" aria-keyshortcuts={CANVAS_TOOL_HINTS.fit.aria} aria-label={uiText("适应画布")} onClick={viewportController.fitAll}><Maximize /></button></CanvasToolHint>
         {onCreateWorkflowNode && onStartComicDrama ? <details><CanvasToolHint kind="more"><summary aria-label={uiText("更多画布工具")}><MoreHorizontal /></summary></CanvasToolHint><div>
           <button type="button" onClick={startComicDrama}><Clapperboard />{comicDramaBoard ? uiText("打开漫剧设定") : uiText("新建漫剧项目")}</button>
@@ -1783,12 +1852,12 @@ export function CanvasBoard({
       <CanvasSurface
         flowProps={{
           nodes: renderedNodes,
-          edges: renderedEdges,
+          edges: displayEdges,
           onNodesChange,
           onEdgesChange,
-          onConnect: connectionMutations.onConnect,
-          onReconnect: connectionMutations.onReconnect,
-          onEdgeClick: (event, edge) => canvasToolMode === "select" && connectionEdgeActions.select(
+          onConnect: canConnect ? connectionMutations.onConnect : undefined,
+          onReconnect: canConnect ? connectionMutations.onReconnect : undefined,
+          onEdgeClick: (event, edge) => canConnect && connectionEdgeActions.select(
             edge.id,
             event.shiftKey || event.metaKey || event.ctrlKey
           ),
@@ -1812,12 +1881,27 @@ export function CanvasBoard({
         selectedNodeCount={selectedNodes.length}
         connectionActions={connectionEdgeActions}
         commentMode={Boolean(commentMode)}
+        connectionsEnabled={connectionsEnabled}
         toolMode={canvasToolMode}
         initialViewport={initialViewport}
         shouldFitInitialView={viewportController.shouldFitInitialView}
         fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
         wheelInteraction={wheelInteraction}
       >
+        {pendingPlacement && onCreateWorkflowNode && !commentMode && (
+          <CanvasPlacement key={pendingPlacement} type={pendingPlacement} initialPointer={placement?.pointer}
+            label={uiText(CANVAS_PLACEMENT_LABELS[pendingPlacement])}
+            providers={videoProviders} providerId={activeVideoProviderId}
+            advanced={advancedVideoModesEnabled} audio={Boolean(onChooseVideoReferenceAudio)}
+            onCancel={() => setPendingPlacement(null)}
+            onPlace={position => {
+              recordCanvasChange();
+              onCreateWorkflowNode(pendingPlacement, position, { exactPosition: true });
+              setPendingPlacement(null);
+              toast.success(`已放置${CANVAS_PLACEMENT_LABELS[pendingPlacement]}`);
+            }}
+          />
+        )}
         <CanvasViewportOverlays
           freeConnectionDrag={freeConnectionGesture.drag ?? menuController.connectionPreview}
           helperLines={helperLines}
@@ -1880,7 +1964,7 @@ export function CanvasBoard({
       ) : null}
 
       <CanvasEmptyState
-        visible={showEmptyCanvasStart && images.length === 0 && workflowNodes.length === 0 && !dropController.preview}
+        visible={!pendingPlacement && showEmptyCanvasStart && images.length === 0 && workflowNodes.length === 0 && !dropController.preview}
         reduceMotion={reduceMotion}
         suggestedMode={emptyCanvasSuggestedMode}
         promptFocused={promptFocused}

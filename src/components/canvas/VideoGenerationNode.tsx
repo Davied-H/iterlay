@@ -9,7 +9,6 @@ import {
   Clock3,
   FileAudio,
   Image as ImageIcon,
-  Info,
   Loader2,
   Play,
   Plus,
@@ -41,6 +40,7 @@ import { useDebouncedNodeCommit } from "./use-debounced-node-commit";
 import { useCanvasThumbnail } from "./use-canvas-thumbnail";
 import type { ConnectionTargetPresentation } from "./connection-target-presentation";
 import { VideoReferencePicker } from "./VideoReferencePicker";
+import "./video-generation-node.css";
 import { videoCostEstimate, videoModelDisplayName, type VideoImageRole } from "./video-generation-presentation";
 import {
   VIDEO_MAX_REFERENCE_IMAGES,
@@ -354,6 +354,7 @@ function VideoGenerationNodeComponent({ id, data, selected }: NodeProps): React.
   const blockedReason = promptBlock || parameterError || modeUnavailableReason || capabilityBlock || providerBlock;
   const displayStatus = status === "draft" || status === "ready" || status === "blocked" ? canRun ? "ready" : status === "blocked" ? "blocked" : "draft" : status;
   const costEstimate = videoCostEstimate(modelOption, draft.duration);
+  const outputSummary = `${draft.duration}s · ${draft.aspectRatio} · ${draft.resolution}${draft.generateAudio ? " · 有声音" : ""}`;
   const materialProps = { availableImages, disabled: busy, onPreview: (image: GeneratedImage, src: string, alt: string) => setImagePreview({ image, src, alt }) };
 
   return (
@@ -364,7 +365,7 @@ function VideoGenerationNodeComponent({ id, data, selected }: NodeProps): React.
       data-connection-target-active={connectionTargetActive ? "true" : undefined}
       data-connection-snap-target={connectionSnapTargetHandle}
       className={cn(
-        "canvas-node-card canvas-workflow-node video-generation-node group relative flex w-[340px] cursor-grab flex-col overflow-visible active:cursor-grabbing",
+        "canvas-node-card canvas-workflow-node canvas-workflow-node--generation video-generation-node group relative flex w-[340px] cursor-grab flex-col overflow-visible active:cursor-grabbing",
         selected && "canvas-workflow-node--selected"
       )}
       aria-label={uiText("{{ui:0}}节点，{{ui:1}}", [title, videoGenerationStatusLabel(displayStatus)])}
@@ -377,179 +378,87 @@ function VideoGenerationNodeComponent({ id, data, selected }: NodeProps): React.
       <header className="canvas-workflow-node__header">
         <span className="canvas-workflow-node__icon canvas-workflow-node__icon--generation"><Video aria-hidden /></span>
         <span className="canvas-workflow-node__title">{title}</span>
-        <span className={cn("canvas-generation-status", `video-generation-status--${displayStatus}`)} role="status" aria-live="polite">
+        <span className={cn(
+          "canvas-generation-status",
+          displayStatus === "failed" || displayStatus === "blocked"
+            ? "bg-destructive/10 text-destructive"
+            : displayStatus === "completed" || displayStatus === "modified"
+              ? "bg-[hsl(var(--success-muted))] text-[hsl(var(--success))]"
+              : busy
+                ? "bg-[hsl(var(--canvas-ai-muted))] text-[hsl(var(--canvas-ai-accent))]"
+                : "bg-muted text-muted-foreground"
+        )} role="status" aria-live="polite">
           <GenerationStatusIcon status={displayStatus} />{uiText(videoGenerationStatusLabel(displayStatus))}
         </span>
       </header>
 
-      <div className="nodrag video-generation-body" onPointerDown={(event) => event.stopPropagation()}>
-        <div className="video-generation-model-section">
-          <VideoProviderPicker providerId={draft.providerId} model={draft.model} providers={providerOptions} requiresFirstLastFrame={requiresFirstLastFrame} disabled={busy}
-            goldBeanBalance={goldBeanBalance} goldBeanLoading={goldBeanLoading} requiredGoldBeans={Math.max(1, draft.duration) * (videoGoldBeanCostPerSecond ?? 1)}
-            videoGoldBeanCostPerSecond={videoGoldBeanCostPerSecond} resolution={draft.resolution}
-            onSelect={(selectedProviderId, selectedModel) => update({ providerId: selectedProviderId, model: selectedModel })} />
-          <div className="video-generation-model-capabilities">
-            <span>{selectedProvider?.name || uiText("未选择服务")}</span>
-            <span>{constraints.modes?.map((value) => ({ "text-to-video": "文生视频", "image-to-video": "图生视频", "first-last-frame": "首尾帧", "multi-reference": "多参考", remix: "改编", extend: "续写" })[value]).filter(Boolean).map((label) => uiText(label)).join(" · ") || uiText("能力以服务商配置为准")}</span>
-          </div>
-          {parameterNotice ? <p className="video-generation-parameter-notice" role="status">{parameterNotice}</p> : null}
-        </div>
-        {capabilityBlock ? (
-          <div id={`video-capability-${id}`} className="video-generation-mode-detail is-blocked" role="alert">
-            <CircleAlert aria-hidden />
-            <span><strong>{uiText("首尾帧模型不可用")}</strong><small>{capabilityBlock}</small></span>
-          </div>
-        ) : null}
-        {showAdvancedModeControls ? (
-          <>
-            <div className="video-generation-mode" role="group" aria-label={uiText("视频生成模式")}>
-              {MODE_OPTIONS.map((option) => {
-                const unavailableReason = videoModeUnavailableReason(option, hasSourceVideo, selectedProvider);
-                return (
-                  <button
-                    key={option}
-                    type="button"
-                    disabled={busy}
-                    aria-pressed={draft.mode === option}
-                    title={unavailableReason}
-                    onClick={() => update({ mode: option })}
-                  >
-                    {videoGenerationModeLabel(option)}
-                  </button>
-                );
-              })}
-            </div>
-            <div className={cn("video-generation-mode-detail", modeUnavailableReason && "is-blocked")} role={modeUnavailableReason ? "alert" : "status"}>
-              {modeUnavailableReason ? <CircleAlert aria-hidden /> : <Check aria-hidden />}
-              <span><strong>{modePresentation.title}</strong><small>{modeUnavailableReason || modePresentation.description}</small></span>
-            </div>
-          </>
-        ) : null}
-        <div className="video-generation-section">
-          <div className="video-generation-section-title"><span>{hasSourceVideo ? uiText("源视频与参考") : uiText("画面参考")}</span><small>{imageCount}/{maxImages} {uiText("图片")}</small></div>
-          <div className="video-generation-frame-grid">
+      <div className="nodrag video-gen-body" onPointerDown={(event) => event.stopPropagation()}>
+          {parameterNotice ? <p className="video-gen-notice" role="status">{parameterNotice}</p> : null}
+          {showAdvancedModeControls ? <div className="video-gen-mode-row" role="group" aria-label={uiText("视频生成模式")}>
+            {MODE_OPTIONS.map((option) => <button key={option} type="button" disabled={busy} aria-pressed={draft.mode === option}
+              title={videoModeUnavailableReason(option, hasSourceVideo, selectedProvider)} onClick={() => update({ mode: option })}>{videoGenerationModeLabel(option)}</button>)}
+          </div> : null}
+          {showAdvancedModeControls ? <p className="video-gen-mode-detail">{modeUnavailableReason || modePresentation.description}</p> : null}
+          {capabilityBlock ? <div id={`video-capability-${id}`} className="video-gen-blocked" role="alert"><CircleAlert aria-hidden /><span>{capabilityBlock}</span></div> : null}
+
+        <div className="canvas-generation-composer">
+        <section className="video-gen-reference-block">
+          <div className="video-gen-frame-grid">
             {(["start-frame", "end-frame"] as const).map((role) => <FrameSlot key={role} {...materialProps} label={uiText(role === "start-frame" ? "首帧" : "尾帧")} image={role === "start-frame" ? startFrame : endFrame}
               required={requiresFirstLastFrame} disabled={busy || maxImages === 0 || Boolean(constraints.supportedFrameImages && !constraints.supportedFrameImages.includes(role === "start-frame" ? "first_frame" : "last_frame"))}
               onChoose={onSelectImage ? (image) => onSelectImage(id, role, image) : undefined}
               onUpload={onUploadImages ? (files) => onUploadImages(id, role, files) : undefined}
               onRemove={onRemoveImage ? (image) => onRemoveImage(id, role, image) : undefined} />)}
           </div>
-          {referenceImages.length ? (
-            <div className="video-generation-references" aria-label={uiText("视频参考图")}>
-              {referenceImages.slice(0, VIDEO_MAX_REFERENCE_IMAGES).map((image, index) => (
-                <div key={image.id} className="video-generation-reference-item"><CanvasThumbnailImage
-                  key={image.id}
-                  image={image}
-                  alt={uiText("参考图 {{ui:0}}", [index + 1])}
-                  onPreview={(src, alt) => setImagePreview({ image, src, alt })}
-                />{onRemoveImage ? <button type="button" className="video-generation-remove" disabled={busy} aria-label={uiText("移除参考图 {{ui:0}}", [index + 1])} onClick={() => onRemoveImage(id, "reference", image)}><X aria-hidden /></button> : null}</div>
-              ))}
-            </div>
-          ) : null}
-          <div className="video-generation-material-actions">
-            {onSelectImage ? <VideoReferencePicker label={uiText("添加参考图")} className="video-generation-material-add" disabled={busy || imageCount >= maxImages} images={availableImages} selectedIds={referenceImages.map((image) => image.id)} multiple
-              onChooseImage={(image) => onSelectImage(id, "reference", image)} onUpload={onUploadImages ? (files) => onUploadImages(id, "reference", files) : undefined}><Plus aria-hidden />{uiText("参考图")}</VideoReferencePicker> : null}
-            {onSelectVideo ? <VideoReferencePicker label={uiText("添加参考视频")} className="video-generation-material-add" disabled={busy || constraints.maxInputs?.videos === 0} videos={availableVideos} selectedIds={referenceVideos.map((video) => video.id)}
-              onChooseVideo={(video) => onSelectVideo(id, video)} onUpload={onUploadVideos ? (files) => onUploadVideos(id, files) : undefined}><Plus aria-hidden />{uiText("参考视频")}</VideoReferencePicker> : null}
+          {referenceImages.length ? <div className="video-gen-reference-strip" aria-label={uiText("视频参考图")}>
+            {referenceImages.slice(0, VIDEO_MAX_REFERENCE_IMAGES).map((image, index) => <div key={image.id} className="video-gen-reference-thumb"><CanvasThumbnailImage image={image} alt={uiText("参考图 {{ui:0}}", [index + 1])} onPreview={(src, alt) => setImagePreview({ image, src, alt })} />{onRemoveImage ? <button type="button" disabled={busy} aria-label={uiText("移除参考图 {{ui:0}}", [index + 1])} onClick={() => onRemoveImage(id, "reference", image)}><X aria-hidden /></button> : null}</div>)}
+          </div> : null}
+          <div className="video-gen-reference-actions">
+            {onSelectImage ? <VideoReferencePicker label={uiText("添加参考图")} className="video-gen-add-button" disabled={busy || imageCount >= maxImages} images={availableImages} selectedIds={referenceImages.map((image) => image.id)} multiple onChooseImage={(image) => onSelectImage(id, "reference", image)} onUpload={onUploadImages ? (files) => onUploadImages(id, "reference", files) : undefined}><Plus aria-hidden />{uiText("参考图")}</VideoReferencePicker> : null}
+            {onSelectVideo ? <VideoReferencePicker label={uiText("添加参考视频")} className="video-gen-add-button" disabled={busy || constraints.maxInputs?.videos === 0} videos={availableVideos} selectedIds={referenceVideos.map((video) => video.id)} onChooseVideo={(video) => onSelectVideo(id, video)} onUpload={onUploadVideos ? (files) => onUploadVideos(id, files) : undefined}><Plus aria-hidden />{uiText("参考视频")}</VideoReferencePicker> : null}
+            {onChooseAudio ? <button type="button" aria-label={uiText("参考音频")} className="video-gen-add-button" disabled={busy || constraints.maxInputs?.audios === 0} onClick={() => onChooseAudio(id)}><Plus aria-hidden />{uiText("参考音频")}</button> : null}
           </div>
           {referenceImages.length > VIDEO_MAX_REFERENCE_IMAGES ? (
-            <p className="video-generation-input-error" role="alert">
+            <p className="video-gen-blocked" role="alert">
               {uiText("当前模型最多接收 ")}{VIDEO_MAX_REFERENCE_IMAGES} {uiText("张参考图，请移除 ")}{referenceImages.length - VIDEO_MAX_REFERENCE_IMAGES} {uiText("张后生成。")}</p>
           ) : null}
-          {referenceVideos.length ? (
-            <div className="video-generation-video-references" aria-label={uiText("参考视频")}>
-              {referenceVideos.map((video, index) => (
-                <div key={video.id} className="video-generation-video-reference">
-                  <span className="video-generation-video-thumb">
-                    {video.posterDataUrl ? <img src={video.posterDataUrl} alt="" /> : <Video aria-hidden />}
-                  </span>
-                  <span>
-                    <strong>{video.name}</strong>
-                    <small>{video.path === sourceVideoPath || (!sourceVideoPath && draft.mode !== "generate" && index === 0) ? uiText("源视频") : uiText("参考视频")} · {formatVideoDuration(video.durationMs)}</small>
-                  </span>
-                  {onRemoveVideo && video.path !== sourceVideoPath ? <button type="button" className="video-generation-remove-video" disabled={busy} aria-label={uiText("移除参考视频 {{ui:0}}", [video.name])} onClick={() => onRemoveVideo(id, video)}><X aria-hidden /></button> : null}
-                </div>
-              ))}
-            </div>
-          ) : null}
-          <div className="video-generation-audio-references" aria-label={uiText("参考音频")}>
-            {referenceAudios.map((audio) => (
-              <span key={audio.id} className="video-generation-audio-chip">
-                <FileAudio aria-hidden />
-                <span title={audio.name}>{audio.name}</span>
-                <small>{formatVideoDuration(audio.durationMs)}</small>
-                {onRemoveAudio ? (
-                  <button type="button" aria-label={uiText("移除参考音频 {{ui:0}}", [audio.name])} disabled={busy} onClick={() => onRemoveAudio(id, audio)}><X aria-hidden /></button>
-                ) : null}
-              </span>
-            ))}
-            {onChooseAudio ? (
-              <button type="button" className="video-generation-audio-add" disabled={busy || constraints.maxInputs?.audios === 0} title={constraints.maxInputs?.audios === 0 ? uiText("当前模型不支持参考音频") : undefined} onClick={() => onChooseAudio(id)}><Plus aria-hidden />{uiText("参考音频")}</button>
-            ) : null}
-          </div>
+          {referenceVideos.length ? <div className="video-gen-video-strip" aria-label={uiText("参考视频")}>
+            {referenceVideos.map((video, index) => <div key={video.id} className="video-gen-video-chip"><span>{video.posterDataUrl ? <img src={video.posterDataUrl} alt="" /> : <Video aria-hidden />}</span><strong>{video.name}</strong><small>{video.path === sourceVideoPath || (!sourceVideoPath && draft.mode !== "generate" && index === 0) ? uiText("源视频") : uiText("参考视频")} · {formatVideoDuration(video.durationMs)}</small>{onRemoveVideo && video.path !== sourceVideoPath ? <button type="button" disabled={busy} aria-label={uiText("移除参考视频 {{ui:0}}", [video.name])} onClick={() => onRemoveVideo(id, video)}><X aria-hidden /></button> : null}</div>)}
+          </div> : null}
+          {referenceAudios.length ? <div className="video-gen-audio-strip">{referenceAudios.map((audio) => <span key={audio.id}><FileAudio aria-hidden /><span title={audio.name}>{audio.name}</span><small>{formatVideoDuration(audio.durationMs)}</small>{onRemoveAudio ? <button type="button" disabled={busy} aria-label={uiText("移除参考音频 {{ui:0}}", [audio.name])} onClick={() => onRemoveAudio(id, audio)}><X aria-hidden /></button> : null}</span>)}</div> : null}
+        </section>
+
+        <section className="canvas-generation-prompt-shell">
+          <textarea className="canvas-generation-prompt" id={`video-prompt-${id}`} value={draft.prompt} maxLength={VIDEO_GENERATION_PROMPT_MAX_LENGTH} disabled={busy} aria-label={uiText(modePresentation.promptLabel)} aria-required={promptRequired || undefined} aria-describedby={promptBlock ? `video-prompt-error-${id}` : undefined} placeholder={modePresentation.promptPlaceholder}
+            onChange={(event) => update({ prompt: event.target.value })} onCompositionStart={() => { composingRef.current = true; }} onCompositionEnd={() => { composingRef.current = false; }} onBlur={finish}
+            onKeyDown={(event) => { if (composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229) return; if (!(event.metaKey || event.ctrlKey) || event.key !== "Enter" || !canRun) return; event.preventDefault(); flush(); onRun?.(id, draftRef.current); }} />
+          <div className="canvas-generation-prompt-meta"><span>⌘ Enter {uiText("生成")}</span><span className="canvas-generation-length">{draft.prompt.length} / {VIDEO_GENERATION_PROMPT_MAX_LENGTH}</span></div>
+        </section>
         </div>
 
-        <div className="video-generation-section video-generation-prompt-section">
-          <div className="video-generation-prompt-heading">
-            <label htmlFor={`video-prompt-${id}`}>{modePresentation.promptLabel}</label>
-            {promptRequired ? <span className="video-generation-prompt-required" aria-hidden="true">{uiText("必填")}</span> : null}
-          </div>
-          <textarea
-            id={`video-prompt-${id}`}
-            value={draft.prompt}
-            maxLength={VIDEO_GENERATION_PROMPT_MAX_LENGTH}
-            disabled={busy}
-            aria-required={promptRequired || undefined}
-            aria-describedby={promptBlock ? `video-prompt-error-${id}` : undefined}
-            placeholder={modePresentation.promptPlaceholder}
-            onChange={(event) => update({ prompt: event.target.value })}
-            onCompositionStart={() => { composingRef.current = true; }}
-            onCompositionEnd={() => { composingRef.current = false; }}
-            onBlur={finish}
-            onKeyDown={(event) => {
-              if (composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (!(event.metaKey || event.ctrlKey) || event.key !== "Enter" || !canRun) return;
-              event.preventDefault(); flush(); onRun?.(id, draftRef.current);
-            }}
-          />
-          <span className="video-generation-prompt-meta"><span>{uiText("⌘ Enter 生成")}</span><span>{draft.prompt.length}/{VIDEO_GENERATION_PROMPT_MAX_LENGTH}</span></span>
-        </div>
-
-        <div className="video-generation-settings">
-          <div className="video-generation-section-title"><span>{uiText("输出设置")}</span><small>{costEstimate || uiText("费用由服务商结算")}</small></div>
-          {(!parameterOptions.durations || !parameterOptions.ratios || !parameterOptions.resolutions) ? <small className="text-muted-foreground">{uiText("模型未提供完整参数约束，请按服务商要求填写。")}</small> : null}
-          <div className="video-generation-parameters">
-          <OptionRow control="select" label={uiText("时长")} options={parameterOptions.durations?.map(String)} value={String(draft.duration)} suffix="s" disabled={busy} onChange={(value) => update({ duration: Number(value) })} />
-          <OptionRow control="select" label={uiText("画幅")} options={parameterOptions.ratios} value={draft.aspectRatio} disabled={busy} onChange={(value) => update({ aspectRatio: value })} />
-          <OptionRow control="select" label={uiText("清晰度")} options={parameterOptions.resolutions} value={draft.resolution} disabled={busy} onChange={(value) => update({ resolution: value })} />
-          </div>
-          <div className="video-generation-audio">
-            <span><strong>{uiText("生成声音")}</strong><small>{uiText(constraints.supportsGeneratedAudio === false ? "当前模型不支持生成声音" : "同步生成环境音或对白")}</small></span>
-            <button
-              type="button"
-              role="switch"
-              aria-label={uiText("生成声音")}
-              aria-checked={draft.generateAudio}
-              disabled={busy || constraints.supportsGeneratedAudio === false}
-              className="video-generation-audio-switch"
-              onClick={() => update({ generateAudio: !draft.generateAudio })}
-            >
-              <span aria-hidden />
-            </button>
-          </div>
-        </div>
+        <details className="video-gen-output-disclosure"><summary><strong>{uiText("输出设置")}</strong><span>{outputSummary}</span><ChevronDown aria-hidden /></summary><div className="video-gen-output-content">
+          <small className="video-gen-notice">{costEstimate || uiText("费用由服务商结算")}</small>
+          {(!parameterOptions.durations || !parameterOptions.ratios || !parameterOptions.resolutions) ? <small className="video-gen-notice">{uiText("模型未提供完整参数约束，请按服务商要求填写。")}</small> : null}
+          <div className="video-gen-output-grid"><OptionRow control="select" label={uiText("时长")} options={parameterOptions.durations?.map(String)} value={String(draft.duration)} suffix="s" disabled={busy} onChange={(value) => update({ duration: Number(value) })} /><OptionRow control="select" label={uiText("画幅")} options={parameterOptions.ratios} value={draft.aspectRatio} disabled={busy} onChange={(value) => update({ aspectRatio: value })} /><OptionRow control="select" label={uiText("清晰度")} options={parameterOptions.resolutions} value={draft.resolution} disabled={busy} onChange={(value) => update({ resolution: value })} /></div>
+          <div className="video-gen-audio-toggle"><span><strong>{uiText("生成声音")}</strong><small>{uiText(constraints.supportsGeneratedAudio === false ? "当前模型不支持生成声音" : "同步生成环境音或对白")}</small></span><button type="button" role="switch" aria-label={uiText("生成声音")} aria-checked={draft.generateAudio} disabled={busy || constraints.supportsGeneratedAudio === false} onClick={() => update({ generateAudio: !draft.generateAudio })}><i aria-hidden /></button></div>
+        </div></details>
       </div>
 
-      <footer className="nodrag video-generation-footer" onPointerDown={(event) => event.stopPropagation()}>
+      <footer className="nodrag video-gen-footer" onPointerDown={(event) => event.stopPropagation()}>
+        <div className="video-gen-footer-model">
+          <VideoProviderPicker providerId={draft.providerId} model={draft.model} providers={providerOptions} requiresFirstLastFrame={requiresFirstLastFrame} disabled={busy}
+            goldBeanBalance={goldBeanBalance} goldBeanLoading={goldBeanLoading} requiredGoldBeans={Math.max(1, draft.duration) * (videoGoldBeanCostPerSecond ?? 1)}
+            videoGoldBeanCostPerSecond={videoGoldBeanCostPerSecond} resolution={draft.resolution}
+            onSelect={(selectedProviderId, selectedModel) => update({ providerId: selectedProviderId, model: selectedModel })} />
+        </div>
         <span
           id={promptBlock ? `video-prompt-error-${id}` : undefined}
-          className={cn(promptBlock && "video-generation-prompt-hint", status === "failed" && !promptBlock && "text-destructive")}
+          className={cn("video-gen-footer-message", status === "failed" && !promptBlock && "text-destructive")}
           role={status === "failed" && !promptBlock ? "alert" : undefined}
           aria-live="polite"
           title={blockedReason ?? error}
         >
           {busy ? <VideoTaskStatus status={status} startedAt={taskStartedAt} error={error} /> : promptBlock ? <>
-            <Info aria-hidden="true" />
             <span aria-hidden="true">{uiText("先填写视频描述")}</span>
             <span className="sr-only">{promptBlock}</span>
           </> : (blockedReason ? uiText(blockedReason) : undefined) ?? (status === "failed"
@@ -559,7 +468,7 @@ function VideoGenerationNodeComponent({ id, data, selected }: NodeProps): React.
               : status === "recovering" && error ? error
                 : canRun ? uiText("准备就绪") : uiText(generationSummary(startFrame, endFrame, referenceImages.length, referenceVideos.length, referenceAudios.length)))}
         </span>
-        <button type="button" aria-describedby={capabilityBlock ? `video-capability-${id}` : undefined} disabled={busy ? !onStopPolling || !lastGenerationId : status === "polling_stopped" ? !onResumePolling || !lastGenerationId : !canRun} className="canvas-generation-run" onClick={() => {
+        <button type="button" aria-describedby={capabilityBlock ? `video-capability-${id}` : undefined} disabled={busy ? !onStopPolling || !lastGenerationId : status === "polling_stopped" ? !onResumePolling || !lastGenerationId : !canRun} className="video-gen-run" onClick={() => {
           if (busy) {
             onStopPolling?.(id);
             return;
@@ -670,20 +579,20 @@ function FrameSlot({
           onPreview={(src, alt) => onPreview(image, src, alt)}
         />
       ) : <ImageIcon aria-hidden />}
-      <span>{label}<small>{uiText(required ? "必需" : "可选")}</small></span>
+      <span className="video-gen-frame-label"><strong>{label}</strong><small>{uiText(required ? "必需" : "可选")}</small></span>
     </>
   );
 
   if (image) {
-    return <div className="video-generation-frame-slot is-filled">{content}
-      <div className="video-generation-frame-actions">
+    return <div className="video-gen-frame-slot is-filled">{content}
+      <div className="video-gen-frame-actions">
         {onChoose ? <VideoReferencePicker label={uiText("替换{{ui:0}}", [label])} className="video-generation-frame-replace" images={availableImages} disabled={disabled} onChooseImage={onChoose} onUpload={onUpload}><RefreshCw aria-hidden /></VideoReferencePicker> : null}
         {onRemove ? <button type="button" disabled={disabled} aria-label={uiText("移除{{ui:0}}", [label])} onClick={() => onRemove(image)}><X aria-hidden /></button> : null}
       </div>
     </div>;
   }
   return (
-    onChoose ? <VideoReferencePicker label={uiText("添加{{ui:0}}", [label])} className="video-generation-frame-slot" disabled={disabled} images={availableImages} onChooseImage={onChoose} onUpload={onUpload}>{content}<small className="video-generation-frame-empty-hint">{uiText(disabled ? "模型不支持" : "点击选择")}</small></VideoReferencePicker> : <div className="video-generation-frame-slot">{content}</div>
+    onChoose ? <VideoReferencePicker label={uiText("添加{{ui:0}}", [label])} className="video-gen-frame-slot" disabled={disabled} images={availableImages} onChooseImage={onChoose} onUpload={onUpload}>{content}</VideoReferencePicker> : <div className="video-gen-frame-slot">{content}</div>
   );
 }
 
@@ -696,7 +605,7 @@ function OptionRow({ label, options, value, suffix = "", control = "buttons", di
           onChange={(event) => { if (event.target.value && (suffix !== "s" || Number(event.target.value) > 0)) onChange(event.target.value); }} />
       ) : control === "select" || options.length > 6 ? (
         <Select value={value} disabled={disabled} onValueChange={onChange}>
-          <SelectTrigger aria-label={label} className="h-8 min-w-0" onKeyDown={(event) => event.stopPropagation()}>
+          <SelectTrigger aria-label={label} className="min-w-0" onKeyDown={(event) => event.stopPropagation()}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="nodrag nopan" align="end" onKeyDown={(event) => event.stopPropagation()}>
@@ -752,7 +661,6 @@ function VideoProviderPicker({
 
   return (
     <div className="video-generation-model">
-      <span>{uiText("模型")}</span>
       <DropdownMenu open={open} onOpenChange={setOpen}>
         <DropdownMenuTrigger asChild>
           <button
@@ -761,26 +669,26 @@ function VideoProviderPicker({
             aria-expanded={open}
             onKeyDown={(event) => event.stopPropagation()}
             disabled={disabled || providers.length === 0}
-            className={cn("video-generation-model-trigger", (unavailable || modelUnavailable) && "is-unavailable")}
+            className={cn("compact-select-trigger video-generation-model-trigger", (unavailable || modelUnavailable) && "is-unavailable")}
           >
             <span title={model}>{unavailable ? uiText("连接不可用") : modelUnavailable ? uiText("模型不可用") : model || uiText("选择视频模型")}</span>
             <ChevronDown aria-hidden />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="start" sideOffset={8} collisionPadding={8}
+        <DropdownMenuContent side="bottom" align="start" sideOffset={4} collisionPadding={8}
           className="video-generation-model-menu nodrag nopan nowheel"
           onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
           {providers.map((provider) => {
             const models = getProviderModels(provider).filter((value) => !requiresFirstLastFrame || resolveVideoModelCapability(findVideoProviderModelOption(provider.modelOptions, value), "first-last-frame") === "supported");
             const official = provider.type === "official";
             return <DropdownMenuSub key={provider.id}>
-              <DropdownMenuSubTrigger className="video-generation-model-menu__provider"><span>{provider.name || uiText("未命名视频服务")}</span>{official ? <span>{uiText("余额 ")}{goldBeanLoading ? "--" : goldBeanBalance ?? "--"}</span> : null}</DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger data-current={provider.id === providerId || undefined} className="video-generation-model-menu__provider"><span>{provider.name || uiText("未命名视频服务")}</span>{official ? <span>{uiText("余额 ")}{goldBeanLoading ? "--" : goldBeanBalance ?? "--"}</span> : null}</DropdownMenuSubTrigger>
               <DropdownMenuSubContent aria-label={uiText("{{ui:0}}的视频模型", [provider.name || "未命名视频服务"])} className="video-generation-model-menu__submenu nodrag nopan nowheel" onPointerDown={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
               {models.map((providerModel) => {
                 const option = findVideoProviderModelOption(provider.modelOptions, providerModel);
                 const active = provider.id === providerId && providerModel === model;
                 const pricing = provider.type === "openrouter" ? formatModelPricing(option?.pricing, locale) : undefined;
-                return <DropdownMenuItem key={providerModel} title={providerModel} onSelect={() => choose(provider.id, providerModel)} className="video-generation-model-menu__item">
+                return <DropdownMenuItem key={providerModel} title={providerModel} onSelect={() => choose(provider.id, providerModel)} data-current={active || undefined} className="video-generation-model-menu__item">
                   <span><strong>{videoModelDisplayName(providerModel)}</strong><small>{providerModel}</small>{pricing ? <small>{pricing.usd}{pricing.cny ? ` · ${pricing.cny}` : ""}</small> : null}</span>
                   <span className={cn("video-generation-model-menu__rate", official && goldBeanBalance !== undefined && goldBeanBalance < requiredGoldBeans && "text-destructive")}>
                     {!pricing ? official ? uiText("{{ui:0}} 金豆/秒", [videoGoldBeanCostPerSecond ?? 1]) : provider.type === "minimax" ? minimaxVideoPriceLabel(providerModel, resolution) : option?.pricingLabel || uiText("服务商计费") : null}

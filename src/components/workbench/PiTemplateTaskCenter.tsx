@@ -1,3 +1,4 @@
+import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import { getUiTextLocale } from "@/i18n/ui-text";
 import { useUiText } from "@/i18n";
 import { useEffect, useMemo, useState } from "react";
@@ -69,6 +70,7 @@ interface PiTemplateTaskCenterProps {
 
 export function PiTemplateTaskCenter({ open: controlledOpen, onOpenChange }: PiTemplateTaskCenterProps): React.ReactElement {
   const uiText = useUiText();
+  const { confirmAction, confirmationDialog } = useConfirmAction();
 
   const tasks = usePiTemplateAgentTasks();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -87,15 +89,25 @@ export function PiTemplateTaskCenter({ open: controlledOpen, onOpenChange }: PiT
 
   function removeTask(task: PiTemplateAgentTask): void {
     if (!isPausedOrTerminal(task.phase)) return;
-    if (!window.confirm(`删除创建记录「${task.templateName || task.title}」？此操作无法恢复。`)) return;
-    removePiTemplateAgentTask(task.id);
-    if (selectedId === task.id) setSelectedId(null);
+    confirmAction({
+      title: uiText("删除创建记录"),
+      description: uiText("「{{ui:0}}」删除后无法恢复。", [task.templateName || task.title]),
+      action: uiText("删除"), destructive: true,
+      onConfirm: () => {
+        removePiTemplateAgentTask(task.id);
+        setSelectedId(current => current === task.id ? null : current);
+      }
+    });
   }
 
   function pauseTask(task: PiTemplateAgentTask): void {
     if (isPausedOrTerminal(task.phase)) return;
-    if (!window.confirm("暂停此创建任务？当前请求会在返回后停止，后续阶段不会继续执行。")) return;
-    pausePiTemplateAgentTask(task.id);
+    confirmAction({
+      title: uiText("暂停创建任务"),
+      description: uiText("当前请求完成后暂停，后续步骤将停止。"),
+      action: uiText("暂停"),
+      onConfirm: () => pausePiTemplateAgentTask(task.id)
+    });
   }
 
   return (
@@ -174,6 +186,7 @@ export function PiTemplateTaskCenter({ open: controlledOpen, onOpenChange }: PiT
               {selected ? <TaskDetail task={selected} /> : null}
             </section>
           </div>
+          {confirmationDialog}
         </DialogContent>
       </Dialog>
     </>

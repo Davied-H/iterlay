@@ -117,19 +117,35 @@ describe("workspace top bar library tooltip", () => {
 
 });
 
- it.each([['Codex', 'codex'], ['Claude Code', 'claude-code']])("选择 %s 后才交接", async (name, agent) => {
-    const onContinueInAgent = vi.fn();
-    container = document.createElement("div"); document.body.append(container); root = createRoot(container);
-    await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), onContinueInAgent })));
-    const button = container.querySelector('[aria-label="在 Agent 中继续"]') as HTMLButtonElement;
-    expect(button).not.toBeNull();
-    await act(async () => button.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
-    expect(onContinueInAgent).not.toHaveBeenCalled();
-    const item = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(item => item.textContent?.trim() === name);
-    expect(item).toBeDefined();
-    await act(async () => item?.click());
-    expect(onContinueInAgent).toHaveBeenCalledOnce();
-    expect(onContinueInAgent).toHaveBeenCalledWith(agent);
-    await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), onContinueInAgent, agentBusy: true })));
-    expect((container.querySelector('[aria-label="在 Agent 中继续"]') as HTMLButtonElement).disabled).toBe(true);
- });
+it.each([["Codex", "codex"], ["Claude Code", "claude-code"]])("选择 %s 并确认后才交接", async (name, agent) => {
+  const onContinueInAgent = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  container = document.createElement("div");
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), onContinueInAgent })));
+  const button = container.querySelector<HTMLButtonElement>('[aria-label="在 Agent 中继续"]')!;
+  await act(async () => button.click());
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(dialog.textContent).toContain("测试画板");
+  const confirm = () => [...dialog.querySelectorAll("button")].find(item => item.textContent === "打开 " + name)!;
+  await act(async () => dialog.querySelector<HTMLButtonElement>(`[role="radio"][aria-label="${name}"]`)!.click());
+  const input = dialog.querySelector("textarea")!;
+  if (agent === "codex") {
+    const preset = [...dialog.querySelectorAll("button")].find(item => item.textContent === "视频分镜")!;
+    await act(async () => preset.click());
+    expect(input.value).toContain("15 秒");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "  改成 10 秒  ");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  expect(onContinueInAgent).not.toHaveBeenCalled();
+  await act(async () => confirm().click());
+  expect(onContinueInAgent).toHaveBeenCalledWith(agent, agent === "codex" ? "改成 10 秒" : undefined);
+  expect(dialog.isConnected).toBe(true);
+  expect(input.value.trim()).toBe(agent === "codex" ? "改成 10 秒" : "");
+  await act(async () => confirm().click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  await act(async () => root?.render(createElement(TopBar, { ...createTopBarProps(), onContinueInAgent, agentBusy: true })));
+  expect(button.disabled).toBe(true);
+});

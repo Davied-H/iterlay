@@ -1344,6 +1344,43 @@ describe("Sub2ApiImageProvider", () => {
     expect(body.response_format).toBe("b64_json");
   });
 
+  it("submits image-count requests one at a time for Images API providers", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(init.body as string);
+      return {
+        ok: true,
+        json: async () => ({ data: [{ b64_json: Buffer.from(`image-${body.prompt}`).toString("base64") }] })
+      };
+    });
+    const provider = new Sub2ApiImageProvider(fetchMock);
+
+    const result = await provider.generate(
+      {
+        workflowMode: "generate",
+        prompt: "四个独立的产品特写",
+        model: "gpt-image-2.6-flare",
+        size: "1024x1024",
+        n: 4,
+        referenceImages: []
+      },
+      {
+        id: "images-count",
+        name: "Images",
+        type: "openai-compatible",
+        apiMode: "images",
+        baseUrl: "https://proxy.example.com",
+        generationEndpoint: "/v1/images/generations",
+        model: "gpt-image-2.6-flare",
+        supportsReferenceImages: true
+      },
+      "sk-test"
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock.mock.calls.every((call) => JSON.parse(call[1].body).n === 1)).toBe(true);
+    expect(result.images).toHaveLength(4);
+  });
+
   it("constructs a Responses API image-generation request and parses tool output", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -1852,7 +1889,7 @@ describe("Sub2ApiImageProvider", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("warns when the Images endpoint returns fewer images than requested", async () => {
+  it("recovers independent images when the Images endpoint ignores n", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -1883,10 +1920,9 @@ describe("Sub2ApiImageProvider", () => {
       "sk-test"
     );
 
-    expect(result.images).toHaveLength(1);
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings?.[0]).toContain("请求 4 张");
-    expect(result.warnings?.[0]).toContain("实际返回 1 张");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(result.images).toHaveLength(4);
+    expect(result.warnings ?? []).toHaveLength(0);
   });
 
   it("normalizes unauthorized errors", async () => {

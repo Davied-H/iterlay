@@ -191,7 +191,7 @@ export function BoardTrash({
       </div>
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => !open && !busyId && setDeleteTarget(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("彻底删除画板")}</DialogTitle>
             <DialogDescription>{uiText("将永久删除「")}{deleteTarget?.name}{uiText("」及其生成历史，删除后无法恢复。")}</DialogDescription>
@@ -206,7 +206,7 @@ export function BoardTrash({
       </Dialog>
 
       <Dialog open={emptyConfirmOpen} onOpenChange={(open) => !isEmptying && setEmptyConfirmOpen(open)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("清空回收站")}</DialogTitle>
             <DialogDescription>{uiText("将永久删除回收站中的 ")}{boards.length} {uiText("个画板及其生成历史，此操作无法撤销。")}</DialogDescription>

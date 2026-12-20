@@ -1,7 +1,7 @@
 import { imageOutputVerification, imageOutputCapabilities, IMAGE_OUTPUT_FORMATS, IMAGE_OUTPUT_LABELS } from "@shared/image-output";
 import type { ImageOutputFormat } from "@shared/types";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
@@ -1386,15 +1386,15 @@ export function AiModelsSettings({
           if (!open && !busy) setPendingLeave(null);
         }}
       >
-        <DialogContent
-          className="settings-aux-dialog max-w-[420px]"
+        <DialogContent confirmation
+          className="max-w-[380px]"
           onEscapeKeyDown={(event) => {
             if (busy) event.preventDefault();
           }}
         >
           <DialogTitle>{uiText("保存更改？")}</DialogTitle>
           <DialogDescription>{uiText("服务配置尚未保存，离开前可以保存或放弃本次修改。")}</DialogDescription>
-          <div className="model-confirm-actions">
+          <DialogFooter>
             <Button variant="ghost" disabled={Boolean(busy)} onClick={() => setPendingLeave(null)}>
               {uiText("继续编辑")}
             </Button>
@@ -1413,7 +1413,7 @@ export function AiModelsSettings({
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {uiText("保存")}
             </Button>
-          </div>
+          </DialogFooter>
           {error ? (
             <p role="alert" className="text-xs text-destructive">
               {error}
@@ -1427,7 +1427,7 @@ export function AiModelsSettings({
           if (!open && !busy) setDeleting(null);
         }}
       >
-        <DialogContent className="settings-aux-dialog max-w-[440px]">
+        <DialogContent confirmation className="max-w-[400px]">
           <DialogTitle>{uiText("删除服务？")}</DialogTitle>
           <DialogDescription>
             {deleteReferences.length
@@ -1450,7 +1450,7 @@ export function AiModelsSettings({
               {provider.name}
             </p>
           ))}
-          <div className="model-confirm-actions">
+          <DialogFooter>
             <Button variant="outline" disabled={Boolean(busy)} onClick={() => setDeleting(null)}>
               {uiText("取消")}
             </Button>
@@ -1458,7 +1458,7 @@ export function AiModelsSettings({
               {busy === "delete" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {uiText("删除服务")}
             </Button>
-          </div>
+          </DialogFooter>
           {error ? (
             <p role="alert" className="text-xs text-destructive">
               {error}
@@ -1557,7 +1557,7 @@ function DefaultModelRow({
         <PopoverContent
           portalContainer={portalContainer}
           align="end"
-          className="model-route-popover w-[350px] max-w-[calc(100vw-40px)] p-0"
+          className="model-route-popover w-[296px] max-w-[calc(100vw-40px)] p-0"
         >
           <div className="model-route-search">
             <Search />
@@ -1845,13 +1845,13 @@ function ConnectionVerification({
         </div>
       ) : null}
       <Dialog open={confirmGeneration} onOpenChange={setConfirmGeneration}>
-        <DialogContent>
+        <DialogContent confirmation>
           <DialogTitle>{uiText("生成 1 张测试图片？")}</DialogTitle>
           <DialogDescription>{uiText("这会向当前模型提交一次真实文生图请求，可能产生服务商费用或消耗账号额度。测试原图保存在历史中，不加入画板。连接中断或超时也可能已计费，系统不会自动重试。")}</DialogDescription>
-          <div className="flex justify-end gap-2">
+          <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmGeneration(false)}>{uiText("取消")}</Button>
             <Button disabled={disabled || !configured} onClick={() => { setConfirmGeneration(false); onGenerateTest?.(testFormat); }}>{uiText("确认并生成 1 张")}</Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

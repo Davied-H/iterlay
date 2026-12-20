@@ -77,7 +77,8 @@ export function videoGenerationTargetHandleAnchorRatio(
 }
 
 export function connectionSide(handleId: string | null | undefined, fallback: Position): Position {
-  if (isVideoGenerationTargetHandle(handleId)) return Position.Left;
+  if (handleId === "system-output") return Position.Right;
+  if (handleId === "system-input" || isVideoGenerationTargetHandle(handleId)) return Position.Left;
   if (handleId?.endsWith("-left")) return Position.Left;
   if (handleId?.endsWith("-right")) return Position.Right;
   if (handleId?.endsWith("-top")) return Position.Top;

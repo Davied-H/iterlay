@@ -31,6 +31,7 @@ interface CanvasSurfaceProps {
   selectedNodeCount: number;
   connectionActions: CanvasConnectionEdgeActions;
   commentMode: boolean;
+  connectionsEnabled: boolean;
   toolMode?: CanvasToolMode;
   initialViewport?: BoardViewport;
   shouldFitInitialView: boolean;
@@ -44,6 +45,7 @@ export function CanvasSurface({
   selectedNodeCount,
   connectionActions,
   commentMode,
+  connectionsEnabled,
   toolMode = "select",
   initialViewport,
   shouldFitInitialView,
@@ -112,8 +114,8 @@ export function CanvasSurface({
           proOptions={PRO_OPTIONS}
           minZoom={0.05}
           maxZoom={4}
-          nodesConnectable={!commentMode && toolMode === "select"}
-          edgesReconnectable={!commentMode && toolMode === "select"}
+          nodesConnectable={connectionsEnabled && !commentMode && toolMode === "select"}
+          edgesReconnectable={connectionsEnabled && !commentMode && toolMode === "select"}
           connectionRadius={24}
           onlyRenderVisibleElements
           nodesDraggable={!commentMode && toolMode === "select"}

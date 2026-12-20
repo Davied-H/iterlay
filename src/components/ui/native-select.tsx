@@ -14,7 +14,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProp
       <select
         {...props}
         ref={ref}
-        className={cn("native-select-control h-9 rounded-md border border-input bg-background py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50", className)}
+        className={cn("native-select-control h-[30px] rounded-md border border-input bg-background py-1 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50", className)}
       >
         {children}
       </select>

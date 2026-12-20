@@ -470,7 +470,7 @@ describe("BoardStore", () => {
       sourceAnchor: { side: "right", ratio: 0.5, mode: "pinned" },
       targetAnchor: { side: "left", ratio: 0.5, mode: "pinned" }
     }]);
-    expect(saved?.nodes[1]).toMatchObject({ x: 552, y: 117.2828402366864 });
+    expect(saved?.nodes[1]).toMatchObject({ x: 552, y: 83.2828402366864 });
   });
 
   it("stacks multiple recovered generation outputs vertically", async () => {
@@ -499,9 +499,9 @@ describe("BoardStore", () => {
 
     const saved = await store.getBoard(board.id);
     expect(saved?.nodes.slice(1).map((node) => ({ id: node.id, x: node.x, y: node.y }))).toEqual([
-      { id: "portrait", x: 612, y: -254.25 },
-      { id: "square", x: 612, y: 181.75 },
-      { id: "landscape", x: 612, y: 485.75 }
+      { id: "portrait", x: 612, y: -288.25 },
+      { id: "square", x: 612, y: 147.75 },
+      { id: "landscape", x: 612, y: 451.75 }
     ]);
     expect(saved?.connections).toHaveLength(3);
   });

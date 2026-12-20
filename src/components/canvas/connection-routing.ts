@@ -7,6 +7,8 @@ import type {
 
 export type ConnectionSide = "top" | "right" | "bottom" | "left";
 
+// 已连接的线只留卡片边距，拖线预览才为连接按钮留出空间。
+export const CONNECTION_CARD_GAP_PX = 5;
 export const CONNECTION_ENDPOINT_GAP_PX = 10;
 export const CONNECTION_TRIGGER_CENTER_OFFSET_PX = 14;
 export const CONNECTION_TRIGGER_CLEARANCE_RADIUS_PX = 14;

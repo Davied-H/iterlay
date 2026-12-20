@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { useUiText } from "@/i18n";
 import { getWorkbenchErrorMessage } from "@/lib/image-workbench-api";
 import { isBoardImageNode, type BoardData } from "@shared/types";
@@ -193,7 +193,7 @@ export function ImageDeliveryDialog({ open, onOpenChange, board, onBoardChanged,
       </DialogContent>
     </Dialog>
     <Dialog open={Boolean(pendingAction)} onOpenChange={(value) => { if (!value) setPendingAction(null); }}>
-      <DialogContent><DialogTitle>{uiText("确认继续？")}</DialogTitle><DialogDescription>{uiText("切换或关闭会放弃未保存的配方更改；删除配方会保留所有图片。")}</DialogDescription><div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setPendingAction(null)}>{uiText("继续编辑")}</Button><Button onClick={() => { const action = pendingAction; setPendingAction(null); action?.(); }}>{uiText("确认继续")}</Button></div></DialogContent>
+      <DialogContent confirmation><DialogTitle>{uiText("确认继续？")}</DialogTitle><DialogDescription>{uiText("切换或关闭会放弃未保存的配方更改；删除配方会保留所有图片。")}</DialogDescription><DialogFooter><Button variant="outline" onClick={() => setPendingAction(null)}>{uiText("继续编辑")}</Button><Button onClick={() => { const action = pendingAction; setPendingAction(null); action?.(); }}>{uiText("确认继续")}</Button></DialogFooter></DialogContent>
     </Dialog>
   </>;
 }

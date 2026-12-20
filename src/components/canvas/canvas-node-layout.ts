@@ -1,3 +1,4 @@
+import { GENERATION_NODE_HEIGHT } from "@shared/generation-output-layout";
 import type { Node } from "@xyflow/react";
 import { IMAGE_NODE_MIN_WIDTH, IMAGE_NODE_WIDTH } from "./image-node-model";
 import { VIDEO_NODE_HEIGHT, VIDEO_NODE_MIN_WIDTH, VIDEO_NODE_WIDTH } from "./video-node-model";
@@ -10,7 +11,7 @@ export const TEXT_NODE_HEIGHT = 272;
 
 export const GENERATION_NODE_WIDTH = 340;
 export const GENERATION_NODE_MIN_WIDTH = 280;
-export const GENERATION_NODE_HEIGHT = 320;
+export { GENERATION_NODE_HEIGHT };
 
 export { VIDEO_NODE_HEIGHT };
 

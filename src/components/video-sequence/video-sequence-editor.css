@@ -24,3 +24,16 @@
 .vse-timeline:has(.vse-storyboard:empty){grid-template-rows:36px 0px 22px 1fr}
 .vse-timeline .vse-storyboard:empty{padding:0;border:0}
 .vse-trim input[type=range]{width:100%;margin:3px 0;accent-color:var(--vse-blue)}
+
+/* 批量生成沿用序列编辑器的深色主题，保留费用和逐项状态。 */
+.vse-dialog:has(.vse-cost) { width: min(432px, calc(100vw - 36px)); border-radius: 16px; }
+.vse-dialog:has(.vse-cost) > header { height: 44px; border: 0; }
+.vse-dialog:has(.vse-cost) > header > span,
+.vse-dialog:has(.vse-cost) > header small { display: none; }
+.vse-dialog:has(.vse-cost) > header strong { font-size: 15px; }
+.vse-dialog .vse-cost { margin-top: 0; border-radius: 9px; }
+.vse-dialog .vse-cost > div { padding: 7px; overflow-wrap: anywhere; }
+.vse-dialog .vse-cost span, .vse-dialog .vse-job-list > div { font-size: 11px; }
+.vse-dialog .vse-job-list > div { min-height: 30px; }
+.vse-dialog:has(.vse-cost) .vse-dialog-footer { margin-top: 0; border: 0; }
+.vse-dialog:has(.vse-cost) .vse-dialog-footer button { min-height: 30px; border-radius: 9px; font-size: 12px; }

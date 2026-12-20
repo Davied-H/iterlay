@@ -1,0 +1,66 @@
+/* 只收紧短确认窗口，编辑器和工作区保留各自布局。 */
+.fixed[data-confirmation] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding: 18px;
+  border-radius: 16px;
+  border-color: hsl(var(--foreground) / .09);
+  box-shadow: 0 2px 6px rgb(0 0 0 / .05), 0 16px 52px -14px rgb(0 0 0 / .24);
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  outline: none;
+}
+[data-confirmation] [data-dialog-header] { gap: 5px; }
+[data-confirmation] [data-dialog-title] {
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+[data-confirmation] [data-dialog-description] {
+  font-size: 13px;
+  line-height: 20px;
+  text-wrap: pretty;
+}
+[data-confirmation] [data-dialog-footer] {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+}
+[data-confirmation] [data-dialog-footer] > button {
+  min-width: 58px;
+  min-height: 30px;
+  height: auto;
+  padding: 6px 12px;
+  border-radius: 9px;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 550;
+  box-shadow: none;
+}
+[data-confirmation] [data-dialog-footer] > button:first-child:not(:only-child) {
+  border: 0;
+  background: hsl(var(--foreground) / .06);
+  color: hsl(var(--foreground));
+}
+[data-confirmation] [data-dialog-footer] > button:first-child:enabled:hover {
+  background: hsl(var(--foreground) / .1);
+}
+[data-confirmation] [data-dialog-footer] > button:focus-visible {
+  outline: 2px solid hsl(var(--focus-accent) / .75);
+  outline-offset: 2px;
+}
+[data-confirmation] kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 16px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / .18);
+  font: 12px/1 system-ui;
+}

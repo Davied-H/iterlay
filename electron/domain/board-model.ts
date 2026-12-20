@@ -27,7 +27,7 @@ import {
   type ComicDramaBoardSnapshot
 } from "../../shared/comic-drama.js";
 
-import { layoutGenerationOutputColumn } from "../../shared/generation-output-layout.js";
+import { GENERATION_NODE_HEIGHT, layoutGenerationOutputColumn } from "../../shared/generation-output-layout.js";
 
 export const DEFAULT_IMAGE_NODE_WIDTH = 264;
 
@@ -239,7 +239,7 @@ export function reflowGenerationOutputNodes(
       x: generation.x,
       y: generation.y,
       width: generation.displayWidth ?? 340,
-      height: generation.displayHeight ?? (isBoardVideoGenerationNode(generation) ? 636 : 320)
+      height: generation.displayHeight ?? (isBoardVideoGenerationNode(generation) ? 636 : GENERATION_NODE_HEIGHT)
     },
     outputs.map((node) => ({ id: node.id, height: renderedOutputHeight(node) }))
   );

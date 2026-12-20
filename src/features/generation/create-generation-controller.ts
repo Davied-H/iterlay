@@ -214,6 +214,24 @@ export function createImageGenerationController(dependencies: GenerationControll
     const clientIds: string[] = isEditSession
       ? []
       : Array.from({ length: Math.max(1, generationInput.n) }, () => crypto.randomUUID());
+    // 占位卡和结果共用节点 ID。只清理本次请求未返回的占位卡连线。
+    function syncOutputConnections(targetIds: string[]): void {
+      if (!outputConnectionSourceId) return;
+      const source = workflowNodesRef.current.find(node => node.id === outputConnectionSourceId);
+      const previous = canvasStateRef.current.connections;
+      const removed = new Set(clientIds.filter(id => !targetIds.includes(id)));
+      const existing = previous.filter(edge => !removed.has(edge.target) && !removed.has(edge.source));
+      const additions = source ? createMissingGenerationOutputConnections({
+        sourceId: source.id,
+        targetIds,
+        existing,
+        label: source.type === "comic-character" ? "角色形象" : "生成结果"
+      }) : [];
+      if (existing.length === previous.length && !additions.length) return;
+      canvasStateRef.current = { ...canvasStateRef.current, connections: [...existing, ...additions] };
+      setCanvasConnectionsVersion(value => value + 1);
+    }
+
     if (isEditSession) {
       const editingStartedAt = queueTicket.queued ? undefined : Date.now();
       setImages((current) =>
@@ -271,25 +289,7 @@ export function createImageGenerationController(dependencies: GenerationControll
       }
       imagesRef.current = nextImages;
       setImages(nextImages);
-      if (outputConnectionSourceId && workflowNodesRef.current.some((node) => node.id === outputConnectionSourceId)) {
-        const sourceNode = workflowNodesRef.current.find((node) => node.id === outputConnectionSourceId);
-        const connections = canvasStateRef.current.connections;
-        const additions = createMissingGenerationOutputConnections({
-          sourceId: outputConnectionSourceId,
-          targetIds: clientIds,
-          existing: connections,
-          label: sourceNode?.type === "comic-character" ? "角色形象" : "生成结果"
-        });
-        if (additions.length > 0) {
-          canvasStateRef.current = {
-            ...canvasStateRef.current,
-            connections: [...connections, ...additions]
-          };
-          window.setTimeout(() => {
-            setCanvasConnectionsVersion((value) => value + 1);
-          }, 80);
-        }
-      }
+      syncOutputConnections(clientIds);
       // Reuse the same targeted canvas focus used by history clicks. The placeholder keeps
       // this id after completion, so the camera does not jump again when the result arrives.
       const firstPlaceholderId = clientIds[0];
@@ -514,23 +514,7 @@ export function createImageGenerationController(dependencies: GenerationControll
             error: undefined
           });
         }
-        if (outputConnectionSourceId) {
-          const connections = canvasStateRef.current.connections;
-          const sourceNode = workflowNodesRef.current.find((node) => node.id === outputConnectionSourceId);
-          const additions = createMissingGenerationOutputConnections({
-            sourceId: outputConnectionSourceId,
-            targetIds: completedImages.map((image) => image.id),
-            existing: connections,
-            label: sourceNode?.type === "comic-character" ? "角色形象" : "生成结果"
-          });
-          if (additions.length > 0) {
-            canvasStateRef.current = {
-              ...canvasStateRef.current,
-              connections: [...connections, ...additions]
-            };
-            setCanvasConnectionsVersion((value) => value + 1);
-          }
-        }
+        syncOutputConnections(completedImages.map(image => image.id));
         // 创作页会在 generate 返回后立刻展示成功结果。先把终态落盘，避免用户
         // 随即进入画板时仍读到 pending 占位节点。
         await persistBoard();
@@ -605,6 +589,7 @@ export function createImageGenerationController(dependencies: GenerationControll
         );
       } else if (!isEditSession && activeBoardRef.current?.id === originBoard.id) {
         const nextImages = removeGeneratedPlaceholders(imagesRef.current, clientIds);
+        syncOutputConnections([]);
         imagesRef.current = nextImages;
         setImages(nextImages);
       }

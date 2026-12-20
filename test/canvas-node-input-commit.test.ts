@@ -288,6 +288,7 @@ describe("canvas node input commits", () => {
     };
     renderNode({ id: "generation-1", type: "generationNode", position: { x: 0, y: 0 }, data: data as unknown as Record<string, unknown> }, { generationNode: GenerationNode });
 
+    expect(document.querySelector('[data-handleid="system-output"].source')).not.toBeNull();
     const textarea = document.querySelector<HTMLTextAreaElement>('[aria-label="生成提示词"]');
     const runButton = document.querySelector<HTMLButtonElement>('[aria-label="运行生成节点"]');
     act(() => enterValue(textarea!, "刚输入的提示词"));
@@ -403,6 +404,11 @@ describe("canvas node input commits", () => {
 
     expect(document.querySelector(".canvas-generation-reference")?.textContent).toContain("上游文本提示词");
     expect(document.querySelectorAll(".canvas-generation-thumb")).toHaveLength(1);
-    expect(document.querySelector(".canvas-generation-summary")?.textContent).toBe("1 条引用 · 1 张参考图");
+    expect(document.querySelector(".canvas-generation-prompt-meta .canvas-generation-reference-count")?.textContent).toContain("1/4");
+    const footer = document.querySelector(".canvas-generation-footer")!;
+    expect(footer.querySelector('[aria-label="生成模型"]')).not.toBeNull();
+    expect(footer.querySelector('[aria-label="生成设置"]')).not.toBeNull();
+    expect(footer.querySelector('[aria-label="运行生成节点"]')).not.toBeNull();
+    expect(footer.textContent).not.toContain("参考图");
   });
 });

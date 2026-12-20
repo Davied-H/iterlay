@@ -999,11 +999,11 @@ export function LibraryShell(props: LibraryShellProps): React.ReactElement {
           if (!open && !isDeletingSidebarBoard) setSidebarDeleteTarget(null);
         }}
       >
-        <DialogContent className="max-w-sm" onKeyDownCapture={(event) => event.stopPropagation()}>
+        <DialogContent confirmation onKeyDownCapture={(event) => event.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>{uiText("删除画板")}</DialogTitle>
             <DialogDescription>
-              「{sidebarDeleteTarget?.name}{uiText("」将移入回收站，并按回收站设置自动清理。清理前可随时恢复。")}</DialogDescription>
+              「{sidebarDeleteTarget?.name}{uiText("」将移入回收站，自动清理前可恢复。")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" disabled={isDeletingSidebarBoard} onClick={() => setSidebarDeleteTarget(null)}>

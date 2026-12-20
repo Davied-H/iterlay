@@ -256,7 +256,6 @@
 }
 
 .library-sidebar[data-compact="true"] .library-sidebar-label,
-.library-sidebar[data-compact="true"] .library-sidebar-compact-hidden,
 .library-sidebar[data-compact="true"] .library-sidebar-recents-full {
   display: none;
 }

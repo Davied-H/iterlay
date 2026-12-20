@@ -1,0 +1,147 @@
+/* 画布弹层挂在页面根部，和设置页共用相同的字号、行高与焦点反馈。 */
+.compact-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  gap: 8px;
+  border: 1px solid hsl(var(--input));
+  border-radius: 6px;
+  background: hsl(var(--background));
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+.compact-select-trigger > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.compact-select-trigger > svg:last-child {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  color: hsl(var(--muted-foreground));
+}
+.compact-select-trigger[data-placeholder] { color: hsl(var(--muted-foreground)); }
+.compact-select-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.compact-select-trigger:enabled:is(:hover, [data-state="open"]) {
+  border-color: hsl(var(--foreground) / .3);
+  background: hsl(var(--muted) / .6);
+}
+.compact-select-trigger:focus-visible {
+  outline: 2px solid hsl(var(--focus-accent));
+  outline-offset: 1px;
+}
+
+.compact-menu {
+  z-index: 50;
+  max-width: calc(100vw - 16px);
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--popover));
+  color: hsl(var(--popover-foreground));
+  font-size: 12px;
+  line-height: 16px;
+  box-shadow: 0 2px 5px rgb(0 0 0 / .05), 0 8px 22px rgb(0 0 0 / .09);
+  outline: none;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  -webkit-app-region: no-drag;
+}
+.compact-menu[role="menu"] {
+  max-height: min(360px, var(--radix-dropdown-menu-content-available-height, 80dvh));
+  overflow-y: auto;
+}
+.compact-menu[role="listbox"] {
+  max-height: min(320px, var(--radix-select-content-available-height, 80dvh));
+  overflow: hidden;
+}
+:where(.compact-menu-row) {
+  display: flex;
+  position: relative;
+  align-items: center;
+  min-height: 26px;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  outline: none;
+  cursor: default;
+  user-select: none;
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.compact-menu-row[data-state="checked"] { background: hsl(var(--foreground) / .045); }
+.compact-menu-row:is([data-highlighted], [data-state="open"], :focus-visible) {
+  background: hsl(var(--accent));
+  color: hsl(var(--accent-foreground));
+}
+.compact-menu-row[data-disabled] { pointer-events: none; opacity: .45; }
+.compact-menu-row[role="option"] { padding-inline-end: 25px; }
+.compact-menu-row[role="option"] > span:last-child { min-width: 0; }
+
+/* 保留原生表单值、焦点和移动端选择能力，排除组件库用于表单同步的隐藏字段。 */
+select:where(:not([multiple], [size], [aria-hidden="true"])) {
+  max-height: 30px;
+  min-width: 0;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:disabled { cursor: not-allowed; }
+select:focus-visible { outline: 2px solid hsl(var(--focus-accent)); outline-offset: 1px; }
+
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select:not([multiple], [size], [aria-hidden="true"]),
+  select:not([multiple], [size], [aria-hidden="true"])::picker(select) {
+    appearance: base-select;
+  }
+  select:not([multiple], [size], [aria-hidden="true"]) {
+    align-items: center;
+    gap: 7px;
+  }
+  .native-select > select.native-select-control { appearance: base-select; display: flex; }
+  .native-select-control::picker-icon { display: none; }
+  select:not(.native-select-control)::picker-icon {
+    content: "";
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin: -3px 3px 0 auto;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+    opacity: .65;
+  }
+  select::picker(select) {
+    max-height: min(320px, 70dvh);
+    max-width: calc(100vw - 16px);
+    margin-block: 4px;
+    padding: 3px;
+    border: 1px solid hsl(var(--border));
+    border-radius: 8px;
+    background: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+    box-shadow: 0 2px 5px rgb(0 0 0 / .05), 0 8px 22px rgb(0 0 0 / .09);
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  select:not([multiple], [size]) option {
+    min-height: 26px;
+    padding: 4px 7px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  select option::checkmark { order: 1; margin-inline-start: auto; }
+  select option:checked { background: hsl(var(--foreground) / .045); }
+  select option:enabled:is(:hover, :focus-visible) { background: hsl(var(--accent)); }
+  select option:disabled { opacity: .5; }
+}

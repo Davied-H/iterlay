@@ -20,12 +20,13 @@
   }
 }
 
-.canvas-connection-marker-fill {
-  fill: var(--canvas-connection-color, hsl(var(--primary)));
-  stroke: hsl(var(--card));
-  stroke-width: 1.15;
+.canvas-connection-arrow {
+  fill: none;
+  stroke: var(--canvas-connection-color, hsl(var(--primary) / .72));
+  stroke-width: 1.5;
+  stroke-linecap: round;
   stroke-linejoin: round;
-  paint-order: stroke fill;
+  stroke-dasharray: none;
 }
 
 .canvas-connection-segment-hit {

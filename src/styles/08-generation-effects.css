@@ -662,17 +662,10 @@
     animation: none;
   }
 
-  .generate-send-state--default .generate-send-label > span,
-  .generate-send-button--sent .generate-send-state--sent .generate-send-label > span,
-  .generate-send-button--sent .generate-send-state--sent .generate-send-icon svg {
+  .generate-send-state--default .generate-send-label > span {
     opacity: 1;
     filter: none;
     transform: none;
-  }
-
-  .generate-send-button--sent .generate-send-state--default {
-    visibility: hidden;
-    opacity: 0;
   }
 }
 

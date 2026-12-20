@@ -161,7 +161,7 @@ export function ProviderPicker({
         side="top"
         align="start"
         sideOffset={8}
-        className="w-60 shadow-md"
+        className="w-52"
       >
         {providers.map((provider) => {
           const isActiveProvider = provider.id === active?.id;
@@ -169,7 +169,7 @@ export function ProviderPicker({
           return (
             <DropdownMenuSub key={provider.id}>
               <DropdownMenuSubTrigger
-                className={cn("min-h-12 py-1.5", isActiveProvider && "bg-accent/60")}
+                className={cn("min-h-9 py-1", isActiveProvider && "bg-accent/60")}
               >
                 <span className="flex min-w-0 flex-1 flex-col text-left">
                   <span className="truncate text-xs font-medium text-foreground">
@@ -187,14 +187,14 @@ export function ProviderPicker({
                   </span>
                 ) : null}
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent className="w-80 max-w-[calc(100vw-1rem)] shadow-md">
+              <DropdownMenuSubContent className="w-72 max-w-[calc(100vw-1rem)]">
                 {models.map((model) => {
                   const isActive = isActiveProvider && model === active.model;
                   return (
                     <DropdownMenuItem
                       key={model}
                       onSelect={() => onSelect(provider.id, model)}
-                      className={cn("min-h-9 text-xs", isActive && "bg-accent/60")}
+                      className={cn("min-h-7 text-xs", isActive && "bg-accent/60")}
                     >
                       <span className="min-w-0 flex-1 truncate">{model}</span>
                       <span className="flex shrink-0 items-center gap-2">
@@ -217,7 +217,7 @@ export function ProviderPicker({
         })}
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          className="min-h-9 gap-2 text-xs"
+          className="min-h-7 gap-2 text-xs"
           onSelect={onManage}
         >
           <Settings2 className="h-3.5 w-3.5 text-muted-foreground" />

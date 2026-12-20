@@ -159,12 +159,17 @@ body {
 }
 
 
-/* 画布在顶栏下方延伸，只对这条 48px 的区域采样。 */
-.workbench-page-header[data-workspace-topbar] {
+/* 顶栏和画布工具栏共用玻璃色调，各自沿长边布置高光。 */
+.workbench-page-header[data-workspace-topbar],
+.canvas-mode-toolbar {
   --glass-tint: rgb(252 253 255 / 54%);
   --glass-shine: rgb(255 255 255 / 55%);
   --glass-rim: rgb(255 255 255 / 82%);
   --glass-shadow: rgb(30 42 65 / 9%);
+  --glass-filter: blur(16px) saturate(155%);
+}
+
+.workbench-page-header[data-workspace-topbar] {
   border-radius: 0 0 14px 14px;
   background-color: hsl(var(--background));
   box-shadow:
@@ -174,7 +179,8 @@ body {
     0 5px 16px -7px var(--glass-shadow);
 }
 
-.dark .workbench-page-header[data-workspace-topbar] {
+.dark .workbench-page-header[data-workspace-topbar],
+.dark .canvas-mode-toolbar {
   --glass-tint: rgb(23 25 30 / 65%);
   --glass-shine: rgb(225 238 255 / 10%);
   --glass-rim: rgb(235 244 255 / 20%);
@@ -189,7 +195,7 @@ body {
         radial-gradient(ellipse 42% 115% at 94% 155%, var(--glass-shine), transparent 100%),
         linear-gradient(to top, var(--glass-shine), transparent 5px),
         var(--glass-tint);
-      backdrop-filter: blur(16px) saturate(155%);
+      backdrop-filter: var(--glass-filter);
     }
   }
 }

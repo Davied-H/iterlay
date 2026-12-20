@@ -67,12 +67,9 @@
   position: absolute;
   z-index: 20;
   left: 50%;
-  top: 17px;
   transform: translate(-50%, -50%);
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 28px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -81,7 +78,6 @@
   touch-action: manipulation;
 }
 .prompt-fusion-expand-handle[data-expanded="true"] {
-  top: 23px;
   --expand-arrow-angle: 180deg;
 }
 .prompt-fusion-expand-handle::before {
@@ -106,17 +102,12 @@
 .prompt-fusion .prompt-fusion-expand-arrow {
   display: block;
   position: relative;
-  height: 9px;
   fill: none;
   stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
   transform: rotate(var(--expand-arrow-angle, 0deg));
   transition:
     transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
     color 180ms ease;
-  width: 20px;
-  stroke-width: 1.5;
   color: var(--chat-secondary);
 }
 .prompt-fusion-expand-handle:is(:hover, :focus-visible)
@@ -167,10 +158,6 @@
   background: var(--chat-surface);
   color: var(--chat-ink);
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.08);
-}
-.prompt-fusion textarea,
-.prompt-fusion-direct-editor {
-  animation: none;
 }
 .prompt-fusion-surface {
   container-type: inline-size;
@@ -275,16 +262,6 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px;
-  border: 1px solid hsl(var(--border));
-  border-radius: 7px;
-  max-width: 180px;
-}
-.prompt-fusion-image img {
-  width: 28px;
-  height: 28px;
-  object-fit: cover;
-  border-radius: 4px;
 }
 .prompt-fusion-image span {
   min-width: 0;
@@ -346,7 +323,6 @@
   margin: 0;
   padding: 0;
   min-inline-size: 0;
-  flex: 1;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -362,9 +338,7 @@
 }
 /* Reserve the mode and submit controls; only the middle settings track may shrink. */
 .prompt-fusion-toolbar {
-  display: flex;
   flex-wrap: nowrap;
-  min-height: 40px;
   gap: 6px;
   padding-top: 4px;
 }
@@ -374,7 +348,6 @@
   z-index: 2;
 }
 .prompt-fusion-action {
-  margin-left: auto;
   flex: none;
 }
 @container (max-width:320px) {
@@ -526,9 +499,7 @@
 .prompt-fusion-collapsed {
   cursor: grab;
   touch-action: none;
-  min-height: 44px;
   gap: 9px;
-  padding: 6px 18px;
   font-size: 13px;
 }
 .prompt-fusion-composer-swap {
@@ -640,22 +611,6 @@
 .prompt-fusion-direct-editor {
   max-height: 180px;
   overflow: auto;
-}
-.prompt-fusion .ai-invitation {
-  color: var(--chat-ink);
-  background: var(--chat-subtle);
-}
-.prompt-fusion .ai-invitation-motion svg {
-  animation: fusion-sparkle 1.8s ease-in-out 2;
-  transform-origin: center;
-}
-@keyframes fusion-sparkle {
-  45% {
-    transform: rotate(-10deg) scale(1.16);
-  }
-  70% {
-    transform: rotate(7deg) scale(1.04);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .prompt-fusion,
@@ -775,10 +730,6 @@
   top: 23px;
 }
 /* Approved: settings is an icon-only trigger; show all values inside its popover. */
-.prompt-fusion-settings-model,
-.prompt-fusion-settings-parameters {
-  display: none;
-}
 .prompt-fusion .prompt-fusion-controls > .prompt-fusion-settings {
   flex: 0 0 32px;
   width: 32px;

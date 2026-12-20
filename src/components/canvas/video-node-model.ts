@@ -10,6 +10,8 @@ export type VideoNodeStatus =
   | "failed"
   | "cancelled";
 
+export const BUSY_VIDEO_STATUSES: ReadonlySet<VideoNodeStatus> = new Set(["submitting", "queued", "generating", "post_processing", "recovering"]);
+
 export interface GeneratedVideo {
   id: string;
   path: string;

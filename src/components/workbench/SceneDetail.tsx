@@ -1652,7 +1652,7 @@ export function SceneDetail({
         </div>
 
         <Dialog open={Boolean(deleteResultTarget)} onOpenChange={(open) => !open && setDeleteResultTarget(null)}>
-          <DialogContent>
+          <DialogContent confirmation>
             <DialogHeader>
               <DialogTitle>{uiText("从模板移除这张示例图？")}</DialogTitle>
               <DialogDescription>{uiText("图片将从当前模板的生成示例中移除，模板会自动使用剩余示例。")}</DialogDescription>

@@ -574,10 +574,10 @@ export function HistoryRail({
       </motion.aside>
 
       <Dialog open={clearDialogOpen} onOpenChange={(open) => !clearing && setClearDialogOpen(open)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent confirmation>
           <DialogHeader>
             <DialogTitle>{uiText("清空当前画板历史？")}</DialogTitle>
-            <DialogDescription>{uiText("这会删除当前画板的全部生成记录，但不会删除已经放到画布上的图片。")}</DialogDescription>
+            <DialogDescription>{uiText("将清空此画板的生成记录，画布上的图片会保留。")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setClearDialogOpen(false)} disabled={clearing}>{uiText("取消")}</Button>

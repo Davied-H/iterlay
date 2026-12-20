@@ -12,8 +12,8 @@
   max-width: 100%;
   -webkit-appearance: none;
   appearance: none;
-  padding-inline-start: 12px;
-  padding-inline-end: 40px;
+  padding-inline-start: 8px;
+  padding-inline-end: 31px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -25,8 +25,8 @@
   position: absolute;
   top: 50%;
   inset-inline-end: 12px;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   transform: translateY(-50%);
   color: hsl(var(--muted-foreground));
   pointer-events: none;

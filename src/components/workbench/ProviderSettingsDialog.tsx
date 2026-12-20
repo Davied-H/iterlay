@@ -1229,11 +1229,10 @@ export function ProviderSettingsDialog({
         </div>
       </DialogContent>
       <Dialog open={Boolean(confirmation)} onOpenChange={(next) => { if (!next) setConfirmation(null); }}>
-        <DialogContent
+        <DialogContent confirmation
           hideClose
           role="alertdialog"
           onPointerDownOutside={(event) => event.preventDefault()}
-          className="settings-aux-dialog w-[calc(100%-2rem)] max-w-[400px]"
           onCloseAutoFocus={(event) => {
             const trigger = confirmationTrigger.current;
             if (!trigger?.isConnected) return;

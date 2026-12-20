@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { GenerateImageInput } from "../../shared/types";
+import type { BoardConnection, BoardGenerationNode, GenerateImageInput } from "../../shared/types";
 import { createImageGenerationController, type GenerationControllerDependencies } from "../../src/features/generation/create-generation-controller";
 import type { GenerationQueue } from "../../src/lib/generation-queue";
 
@@ -41,8 +41,8 @@ export function generationHarness(official = true, queue?: GenerationQueue) {
     dataUrlToReferencePayload: () => ({ id: "reference" }),
     generationQueueRef: { current: { enqueue, release: vi.fn((id: string) => queue?.release(id)) } },
     parseSizeDimensions: () => null,
-    canvasStateRef: { current: { positions: {}, connections: [] } },
-    workflowNodesRef: { current: [] },
+    canvasStateRef: { current: { positions: {}, connections: [] as BoardConnection[] } },
+    workflowNodesRef: { current: [] as BoardGenerationNode[] },
     setFocusTarget: vi.fn(),
     setActiveGenerations: vi.fn(),
     setActiveBoardGenerations: vi.fn(),
@@ -71,6 +71,8 @@ export function generationHarness(official = true, queue?: GenerationQueue) {
   const generate = createImageGenerationController(bindings as unknown as GenerationControllerDependencies);
   return { generate, quote, asset, completion, activeBoardRef, boardOpenSequenceRef, setImages, setInput,
     enqueue, generateImage, appendBoardNodes, appendBoardNodeVersions, paidGenerationMetadata, readAssetDataUrl,
+    canvasStateRef: bindings.canvasStateRef, workflowNodesRef: bindings.workflowNodesRef,
+    setCanvasConnectionsVersion: bindings.setCanvasConnectionsVersion,
     resultToast: bindings.iterlayToast.result,
     setStatus: bindings.setStatus, setActiveBoardGenerations: bindings.setActiveBoardGenerations, toast: bindings.toast };
 }

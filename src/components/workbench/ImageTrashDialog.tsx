@@ -150,7 +150,7 @@ export function ImageTrashDialog({ open, onOpenChange, onRestore }: ImageTrashDi
         </div>
 
         <Dialog open={confirmEmpty} onOpenChange={(next) => !busyId && setConfirmEmpty(next)}>
-          <DialogContent className="max-w-sm"><DialogHeader><DialogTitle>{uiText("清空图片回收站")}</DialogTitle><DialogDescription>{uiText("将永久删除 ")}{items.length} {uiText("张图片，无法恢复。")}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={Boolean(busyId)} onClick={() => setConfirmEmpty(false)}>{uiText("取消")}</Button><Button variant="destructive" disabled={Boolean(busyId)} onClick={() => void empty()}>{uiText("彻底清空")}</Button></DialogFooter></DialogContent>
+          <DialogContent confirmation><DialogHeader><DialogTitle>{uiText("清空图片回收站")}</DialogTitle><DialogDescription>{uiText("将永久删除 ")}{items.length} {uiText("张图片，无法恢复。")}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" disabled={Boolean(busyId)} onClick={() => setConfirmEmpty(false)}>{uiText("取消")}</Button><Button variant="destructive" disabled={Boolean(busyId)} onClick={() => void empty()}>{uiText("彻底清空")}</Button></DialogFooter></DialogContent>
         </Dialog>
       </DialogContent>
     </Dialog>

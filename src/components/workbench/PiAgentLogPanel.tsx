@@ -1,3 +1,4 @@
+import { useConfirmAction } from "@/components/ui/use-confirm-action";
 import { useUiText } from "@/i18n";
 import { useEffect, useRef, useState } from "react";
 import { FolderOpen, Loader2, Trash2 } from "lucide-react";
@@ -22,6 +23,7 @@ const EVENT_LABELS: Record<PiAgentLogEvent, string> = {
 
 export function PiAgentLogPanel(): React.ReactElement {
   const uiText = useUiText();
+  const { confirmAction, confirmationDialog } = useConfirmAction();
 
   const [entries, setEntries] = useState<PiAgentLogEntry[]>([]);
   const [logPath, setLogPath] = useState("");
@@ -63,7 +65,6 @@ export function PiAgentLogPanel(): React.ReactElement {
   }, [entries, autoScroll]);
 
   async function clearLogs(): Promise<void> {
-    if (!window.confirm("确定清空运行记录吗？磁盘中的日志文件也会被清空。")) return;
     setClearing(true);
     setError(null);
     try {
@@ -87,6 +88,7 @@ export function PiAgentLogPanel(): React.ReactElement {
 
   return (
     <section className="flex flex-col gap-2.5">
+      {confirmationDialog}
       <div className="flex items-center justify-between gap-4 px-0.5">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="text-xs font-medium text-muted-foreground">{uiText("运行记录")}</h3>
@@ -119,7 +121,12 @@ export function PiAgentLogPanel(): React.ReactElement {
             size="icon"
             variant="outline"
             disabled={clearing || entries.length === 0}
-            onClick={() => void clearLogs()}
+            onClick={() => confirmAction({
+              title: uiText("清空运行记录"),
+              description: uiText("磁盘上的日志也会清空，无法恢复。"),
+              action: uiText("确认清空"), destructive: true,
+              onConfirm: () => void clearLogs()
+            })}
             aria-label={uiText("清空运行记录")}
             title={uiText("清空日志")}
           >

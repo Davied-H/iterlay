@@ -324,7 +324,7 @@ export function TemplateExtractionDialog({
                 <label className="block min-w-[168px] space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{uiText("提取范围")}</span>
                   <Select value={scenario} onValueChange={(value) => changeScenario(value as TemplateExtractionScenario)} disabled={saving}>
-                    <SelectTrigger className="h-9 text-xs" aria-label={uiText("提取范围")}>
+                    <SelectTrigger className="text-xs" aria-label={uiText("提取范围")}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -607,23 +607,12 @@ export function TemplateExtractionDialog({
         open={Boolean(saveConflict)}
         onOpenChange={(next) => !next && !saving && setSaveConflict(null)}
       >
-        <DialogContent className="w-[calc(100vw-32px)] max-w-md" hideClose={saving}>
+        <DialogContent confirmation className="w-[calc(100vw-32px)] max-w-md" hideClose={saving}>
           <DialogHeader>
             <DialogTitle>{uiText("已存在同名模板")}</DialogTitle>
             <DialogDescription>
               “{saveConflict?.template.name}{uiText("”已经存在。保留原模板并创建新的，或用本次结果覆盖它。")}</DialogDescription>
           </DialogHeader>
-
-          <div className="divide-y divide-border border-y border-border text-sm">
-            <div className="py-3">
-              <p className="font-medium">{uiText("创建新的")}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{uiText("保留现有模板，并新增一份同名模板。")}</p>
-            </div>
-            <div className="py-3">
-              <p className="font-medium">{uiText("覆盖同名模板")}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">{uiText("更新现有模板的规则、用途和示例图。")}</p>
-            </div>
-          </div>
 
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={saving} onClick={() => setSaveConflict(null)}>

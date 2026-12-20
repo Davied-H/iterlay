@@ -136,6 +136,44 @@ describe("BoardLibrary layout", () => {
     expect(container.querySelector("[data-board-controls]")?.contains(sortTrigger)).toBe(true);
   });
 
+  it("顶栏留得下工具组时放到搜索前，缩窄后回到第二行", async () => {
+    let width = 400;
+    let resize = () => {};
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {}
+      disconnect() {}
+    });
+    const space = vi.spyOn(Element.prototype, "clientWidth", "get").mockImplementation(() => width);
+    const tools = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(180);
+    try {
+      container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      await act(async () => root?.render(createElement(BoardLibrary, {
+        boards: [], onOpenBoard: vi.fn(), onPrefetchBoard: vi.fn(), onCreateBoard: vi.fn(),
+        onRenameBoard: vi.fn(), onDuplicateBoard: vi.fn(), onDeleteBoard: vi.fn(async () => undefined),
+        onExportBoard: vi.fn(), onImportBoard: vi.fn(async () => undefined), onImportBoardFiles: vi.fn(async () => undefined), onClose: vi.fn()
+      })));
+      const header = container.querySelector("header")!;
+      const search = header.querySelector("input")!;
+      const sort = header.querySelector('[aria-label^="画板排序"]')!;
+      const view = header.querySelector('[aria-label="画板视图"]')!;
+      expect(sort.compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(view.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(container.querySelector("[data-board-controls]")).toBeNull();
+      width = 150;
+      await act(async () => resize());
+      expect(container.querySelector('[data-board-controls] [aria-label="画板视图"]')).not.toBeNull();
+      expect(header.querySelector('[aria-label^="画板排序"]')).toBeNull();
+      expect(header.querySelector("input")).toBe(search);
+    } finally {
+      space.mockRestore();
+      tools.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("aligns the storage column after the updated column", async () => {
     const board: BoardSummary = {
       id: "board-1",

@@ -51,7 +51,7 @@ import {
   type ConnectionSide
 } from "./connection-interaction";
 import {
-  connectionEndpointGapPx,
+  CONNECTION_CARD_GAP_PX,
   deleteConnectionWaypoint as deleteResolvedConnectionWaypoint,
   insertConnectionWaypoint as insertResolvedConnectionWaypoint,
   migrateLegacyConnectionRouting,
@@ -96,7 +96,7 @@ type EdgeGesture = {
 
 const GRID_SIZE = 8;
 const DRAG_THRESHOLD_PX = 4;
-const DEFAULT_MARKER_SIZE = 10;
+const DEFAULT_MARKER_SIZE = 8;
 const ENDPOINT_CENTER_SNAP_DISTANCE_PX = 10;
 const COMIC_NODE_TYPES = new Set(["comicSettingNode", "comicCharacterNode", "comicSegmentNode"]);
 
@@ -208,15 +208,6 @@ function endpointPosition(
   return { x: position.x + width * anchor.ratio, y: position.y + height };
 }
 
-function endpointAxisSize(
-  node: { measured: { width?: number; height?: number } } | undefined,
-  anchor: CanvasConnectionAnchor
-): number | undefined {
-  return anchor.side === "left" || anchor.side === "right"
-    ? node?.measured.height
-    : node?.measured.width;
-}
-
 function overlayStyle(
   point: ConnectionPoint,
   zoom: number,
@@ -224,6 +215,21 @@ function overlayStyle(
 ): CSSProperties {
   return {
     transform: `translate(${align.x ?? -50}%, ${align.y ?? -50}%) translate(${point.x}px, ${point.y}px) scale(${1 / Math.max(0.05, zoom)})`
+  };
+}
+
+/** 连接标签随画布缩放，避免远景时标签比节点还醒目。 */
+export function connectionLabelScale(zoom: number): number {
+  return Math.min(1.5, Math.max(0.35, zoom));
+}
+
+function labelOverlayStyle(
+  point: ConnectionPoint,
+  zoom: number,
+  align: { x?: -100 | -50 | 0; y?: -100 | -50 | 0 } = {}
+): CSSProperties {
+  return {
+    transform: `translate(${align.x ?? -50}%, ${align.y ?? -50}%) translate(${point.x}px, ${point.y}px) scale(${connectionLabelScale(zoom)})`
   };
 }
 
@@ -483,26 +489,13 @@ export function CanvasConnectionEdge({
     obstacles: edgeData.obstacles
   });
   const resolvedRoute = selectConnectionRouteRefinement(localResolvedRoute, matchedProvidedRoute);
-  const sourceEndpointGap = screenPxToFlow(connectionEndpointGapPx(
-    endpointAxisSize(sourceNode, draft.sourceAnchor),
-    draft.sourceAnchor.ratio,
-    zoom
-  ), zoom);
-  const targetEndpointGap = screenPxToFlow(connectionEndpointGapPx(
-    endpointAxisSize(targetNode, draft.targetAnchor),
-    draft.targetAnchor.ratio,
-    zoom
-  ), zoom);
-  const insetRoute = insetConnectionRoute(
-    resolvedRoute,
-    sourceEndpointGap,
-    targetEndpointGap
-  );
+  const cardGap = screenPxToFlow(CONNECTION_CARD_GAP_PX, zoom);
+  const insetRoute = insetConnectionRoute(resolvedRoute, cardGap, cardGap);
   const visibleRoute = isVideoGenerationTargetHandle(targetHandleId)
     ? resolveConnectionRoute({
         source: { ...insetRoute.points[0], side: draft.sourceAnchor.side },
         target: {
-          ...offsetConnectionEndpoint(targetPoint, draft.targetAnchor.side, targetEndpointGap),
+          ...offsetConnectionEndpoint(targetPoint, draft.targetAnchor.side, cardGap),
           side: draft.targetAnchor.side
         },
         routing: draft.routing,
@@ -960,56 +953,43 @@ export function CanvasConnectionEdge({
     "--canvas-connection-width": `${connectionWidth}px`,
     "--canvas-connection-dash": connectionDashPattern(connectionStyle.dash, connectionWidth)
   } as CSSProperties;
-  const markerPrefix = `canvas-connection-marker-${markerUid}`;
-  const markerUrl = (position: "source" | "target", marker: "none" | "arrow" | undefined): string | undefined => (
-    marker && marker !== "none" ? `url(#${markerPrefix}-${position}-${marker})` : undefined
-  );
+  const markerId = `canvas-connection-marker-${markerUid}`;
+  const markerUrl = `url(#${markerId})`;
   const editableWaypoints = draft.routing.mode === "manual"
     ? draft.routing.waypoints
     : [];
 
   return (
     <>
-      <defs style={edgeStyle}>
-        <marker
-          id={`${markerPrefix}-source-arrow`}
-          viewBox="0 0 8 8"
-          markerUnits="userSpaceOnUse"
-          markerWidth={markerSize / Math.max(zoom, 0.05)}
-          markerHeight={markerSize / Math.max(zoom, 0.05)}
-          refX="0"
-          refY="4"
-          orient="auto-start-reverse"
-          overflow="visible"
-        >
-          <path d="M 8 0 L 0 4 L 8 8 Z" className="canvas-connection-marker-fill" />
-        </marker>
-        <marker
-          id={`${markerPrefix}-target-arrow`}
-          viewBox="0 0 8 8"
-          markerUnits="userSpaceOnUse"
-          markerWidth={markerSize / Math.max(zoom, 0.05)}
-          markerHeight={markerSize / Math.max(zoom, 0.05)}
-          refX="8"
-          refY="4"
-          orient="auto"
-          overflow="visible"
-        >
-          <path d="M 0 0 L 8 4 L 0 8 Z" className="canvas-connection-marker-fill" />
-        </marker>
-      </defs>
+      {connectionStyle.startMarker === "arrow" || endMarker === "arrow" ? (
+        <defs style={edgeStyle}>
+          <marker
+            id={markerId}
+            viewBox="0 0 8 8"
+            markerUnits="userSpaceOnUse"
+            markerWidth={screenPxToFlow(markerSize, zoom)}
+            markerHeight={screenPxToFlow(markerSize, zoom)}
+            refX="7"
+            refY="4"
+            orient="auto-start-reverse"
+            overflow="visible"
+          >
+            <path d="M 0 4 H 7 M 3 0.75 L 7 4 L 3 7.25" className="canvas-connection-arrow" />
+          </marker>
+        </defs>
+      ) : null}
       <BaseEdge
         id={id}
         path={visibleRoute.path}
-        interactionWidth={1}
+        interactionWidth={edgeData.previewOnly ? 0 : 1}
         className={cn(
           "canvas-connection-edge",
           generationResult && "is-generation-result",
           selected && "is-selected"
         )}
         style={edgeStyle}
-        markerStart={markerUrl("source", connectionStyle.startMarker)}
-        markerEnd={markerUrl("target", endMarker)}
+        markerStart={connectionStyle.startMarker === "arrow" ? markerUrl : undefined}
+        markerEnd={endMarker === "arrow" ? markerUrl : undefined}
       />
       {generationResult ? (
         <path
@@ -1025,7 +1005,7 @@ export function CanvasConnectionEdge({
           <path className="canvas-connection-bridge-stroke" d={connectionBridgePath(bridge)} />
         </g>
       )) : null}
-      {resolvedRoute.kind === "curved" ? (
+      {edgeData.previewOnly ? null : resolvedRoute.kind === "curved" ? (
         <path
           d={geometry.path}
           className="canvas-connection-segment-hit"
@@ -1288,11 +1268,15 @@ export function CanvasConnectionEdge({
             </div> : null}
           </>
         ) : null}
-        {(edgeData.label || editingLabel) ? (
+        {edgeData.previewOnly ? (
+          <span inert className="canvas-connection-label" style={labelOverlayStyle(labelPoint, zoom, labelAlignment)}>
+            {edgeData.label}
+          </span>
+        ) : (edgeData.label || editingLabel) ? (
           <div
             ref={labelRef}
             className="nodrag nopan canvas-connection-label"
-            style={overlayStyle(labelPoint, zoom, labelAlignment)}
+            style={labelOverlayStyle(labelPoint, zoom, labelAlignment)}
             role={editingLabel ? undefined : "button"}
             tabIndex={editingLabel ? undefined : 0}
             aria-label={editingLabel ? undefined : uiText("拖动连接线文字")}
